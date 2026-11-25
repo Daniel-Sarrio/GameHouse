@@ -1,13 +1,19 @@
 import { DatePipe } from '@angular/common';
-import { Component, DestroyRef, computed, effect, inject, input, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
-  LucideExternalLink, LucideMessageSquare, LucideSparkles, LucideThumbsDown, LucideThumbsUp, LucideTrash2,
+  LucideExternalLink, LucideEye, LucideEyeOff, LucideMessageSquare, LucideSparkles, LucideThumbsDown, LucideThumbsUp, LucideTrash2,
 } from '@lucide/angular';
 import { COMMENT_SORT_OPTIONS, CommentSort } from '../../../../core/models/comment.model';
 import { ReviewsStore } from '../../../../core/stores/reviews.store';
 import { StarRating } from '../../../../shared/components/star-rating/star-rating';
 import { SentimentBalanceChart } from '../../components/sentiment-balance/sentiment-balance';
+
+// Preferencia del administrador en este navegador: se recuerda si prefiere el análisis oculto.
+const HIDE_ANALYSIS_KEY = 'gamehouse.reviews.hideAnalysis';
+const readHidden = (): boolean => {
+  try { return localStorage.getItem(HIDE_ANALYSIS_KEY) === '1'; } catch { return false; }
+};
 
 const parseId = (value: string | undefined): number | null => {
   const id = Number(value);
@@ -22,7 +28,7 @@ const parseId = (value: string | undefined): number | null => {
   selector: 'app-reviews-admin',
   imports: [
     DatePipe, RouterLink, StarRating, SentimentBalanceChart,
-    LucideExternalLink, LucideMessageSquare, LucideSparkles, LucideThumbsDown, LucideThumbsUp, LucideTrash2,
+    LucideExternalLink, LucideEye, LucideEyeOff, LucideMessageSquare, LucideSparkles, LucideThumbsDown, LucideThumbsUp, LucideTrash2,
   ],
   providers: [ReviewsStore],
   template: `
@@ -80,13 +86,28 @@ const parseId = (value: string | undefined): number | null => {
                     Ver en la tienda <svg lucideExternalLink [size]="12" aria-hidden="true"></svg>
                   </a>
                 </div>
-                <button type="button" class="boton boton-primario inline-flex items-center gap-2"
-                  [disabled]="store.generating() || !store.analysis()?.commentCount" (click)="store.analyze()">
-                  <svg lucideSparkles [size]="16" aria-hidden="true"></svg>
-                  {{ store.generating() ? 'Analizando…' : (analysis() ? 'Volver a analizar' : 'Analizar opiniones') }}
-                </button>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" class="boton boton-secundario inline-flex items-center gap-2"
+                    [attr.aria-expanded]="!analysisHidden()" aria-controls="analisis-ia" (click)="toggleAnalysis()">
+                    @if (analysisHidden()) {
+                      <svg lucideEye [size]="16" aria-hidden="true"></svg> Mostrar análisis IA
+                    } @else {
+                      <svg lucideEyeOff [size]="16" aria-hidden="true"></svg> Ocultar análisis IA
+                    }
+                  </button>
+                  @if (!analysisHidden()) {
+                    <button type="button" class="boton boton-primario inline-flex items-center gap-2"
+                      [disabled]="store.generating() || !store.analysis()?.commentCount" (click)="store.analyze()">
+                      <svg lucideSparkles [size]="16" aria-hidden="true"></svg>
+                      {{ store.generating() ? 'Analizando…' : (analysis() ? 'Volver a analizar' : 'Analizar opiniones') }}
+                    </button>
+                  }
+                </div>
               </div>
 
+              <!-- Oculto, el panel queda en una línea y los comentarios se leen sin el análisis delante. -->
+              @if (!analysisHidden()) {
+              <div id="analisis-ia" class="flex flex-col gap-5">
               @if (store.generating()) {
                 <p class="aviso info" role="status" aria-live="polite">
                   El asistente IA está leyendo las {{ store.analysis()?.commentCount }} opiniones. Puede tardar hasta un minuto.
@@ -136,6 +157,10 @@ const parseId = (value: string | undefined): number | null => {
                 <p class="m-0 text-sm text-slate-500">
                   Pulsa «Analizar opiniones» para que el asistente IA resuma lo positivo y lo negativo y calcule la balanza.
                 </p>
+              }
+              </div>
+              } @else if (store.generating()) {
+                <p class="m-0 text-xs text-slate-500" role="status">El asistente IA sigue analizando en segundo plano.</p>
               }
             </section>
 
@@ -223,6 +248,7 @@ export class ReviewsAdmin {
   private readonly route = inject(ActivatedRoute);
   readonly sortOptions = COMMENT_SORT_OPTIONS;
   readonly analysis = computed(() => this.store.analysis()?.analysis ?? null);
+  readonly analysisHidden = signal(readHidden());
 
   constructor() {
     void this.store.loadExperiences().then(() => {
@@ -237,6 +263,11 @@ export class ReviewsAdmin {
       untracked(() => void this.store.select(id));
     });
     inject(DestroyRef).onDestroy(() => this.store.destroy());
+  }
+
+  toggleAnalysis(): void {
+    this.analysisHidden.update((hidden) => !hidden);
+    try { localStorage.setItem(HIDE_ANALYSIS_KEY, this.analysisHidden() ? '1' : '0'); } catch { /* Sin almacenamiento: solo dura la visita. */ }
   }
 
   sort(value: CommentSort): void {
