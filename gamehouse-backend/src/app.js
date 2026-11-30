@@ -19,6 +19,7 @@ const shopRoutes = require('./routes/shop.routes');
 const commentsRoutes = require('./routes/comments.routes');
 const likesRoutes = require('./routes/likes.routes');
 const reviewsRoutes = require('./routes/reviews.routes');
+const cartRoutes = require('./routes/cart.routes');
 const { authenticate } = require('./middleware/authentication');
 const { adminWrites, authorizeRoles } = require('./middleware/authorization');
 const AppError = require('./services/utils/app-error');
@@ -37,7 +38,9 @@ app.use(cors({
     return callback(new AppError('Origin not allowed', 403));
   },
   // La sesión viaja solo en cookies HttpOnly; no se acepta Authorization: Bearer.
-  allowedHeaders: ['Content-Type', 'X-Requested-With'],
+  allowedHeaders: ['Content-Type', 'X-Requested-With', 'Idempotency-Key'],
+  // El cliente puede saber si una respuesta es la repetición de una petición ya hecha.
+  exposedHeaders: ['Idempotent-Replayed'],
   methods: ['GET', 'HEAD', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
 }));
 app.use(helmet());
@@ -72,6 +75,8 @@ app.use('/api/shop/experiences/:slug/comments', commentsRoutes);
 app.use('/api/likes', likesRoutes);
 // Opiniones y análisis IA en el panel de administración (authenticate + ADMIN).
 app.use('/api/reviews', reviewsRoutes);
+// Carrito persistente del usuario autenticado (authenticate en todas sus rutas).
+app.use('/api/cart', cartRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

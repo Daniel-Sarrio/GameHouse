@@ -124,4 +124,7 @@ module.exports = {
   findCategories,
   findHosts,
   findLocations,
+  // Reglas compartidas con el carrito: solo se reserva lo que la tienda muestra.
+  VISIBLE_EXPERIENCE,
+  BOOKABLE_DEPARTURE,
 };

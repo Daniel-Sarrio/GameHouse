@@ -48,6 +48,8 @@ module.exports = {
   likeLimiter: createLimiter(120),
   // Análisis de opiniones bajo demanda (ADMIN): cada uno es una llamada al modelo de IA.
   analysisLimiter: createLimiter(20),
+  // Escrituras del carrito: holgado para un uso normal (cambiar cantidades con +/-), frena abusos.
+  cartLimiter: createLimiter(300),
   registerLimiter: createLimiter(10),
   // Con un access token de 1 h, un uso legítimo apenas renueva; el límite frena la fuerza bruta.
   refreshLimiter: createLimiter(60),
