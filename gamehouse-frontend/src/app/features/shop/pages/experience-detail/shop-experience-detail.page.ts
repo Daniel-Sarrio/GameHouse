@@ -3,6 +3,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { LucideArrowLeft, LucideCalendarDays, LucideMapPin, LucideTag, LucideUser } from '@lucide/angular';
 import { NgxSkeletonLoaderComponent } from 'ngx-skeleton-loader';
 import { ShopExperienceStore } from '../../../../core/stores/shop-experience.store';
+import { CartStore } from '../../../../core/stores/cart.store';
+import { AuthStore } from '../../../../auth/auth.store';
 import { ShopStore } from '../../../../core/stores/shop.store';
 import { toShopQueryParams } from '../../../../core/utils/shop.utils';
 import { Carousel } from '../../../../shared/components/carousel/carousel';
@@ -111,7 +113,8 @@ const parseId = (value: string | undefined): number | null => {
           <!-- Columna lateral: resumen de reserva y, debajo, el chat del AgenteIA. Si no cabe, scroll propio. -->
           <div class="flex flex-col gap-5 lg:sticky lg:top-24 lg:max-h-[calc(100vh-7rem)] lg:self-start lg:overflow-y-auto">
             <app-booking-panel [departure]="store.selectedDeparture()" [minPrice]="experience.minPrice"
-              [spots]="store.spots()" [total]="store.total()" (spotsChange)="store.setSpots($event)" />
+              [spots]="store.spots()" [total]="store.total()" (spotsChange)="store.setSpots($event)"
+              [loggedIn]="auth.isAuthenticated()" [adding]="cart.adding()" [inCart]="inCart()" (book)="addToCart()" />
             <app-event-agent [experience]="experience" [departures]="store.departures()" />
           </div>
         </div>
@@ -129,7 +132,13 @@ export class ShopExperienceDetailPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
 
+  readonly cart = inject(CartStore);
+  readonly auth = inject(AuthStore);
   readonly images = computed(() => this.store.experience()?.images ?? []);
+  readonly inCart = computed(() => {
+    const departure = this.store.selectedDeparture();
+    return departure ? this.cart.quantityOf(departure.id) : 0;
+  });
   // Volver conserva los filtros con los que se llegó desde el shop.
   readonly backQueryParams = computed(() => {
     const params = toShopQueryParams(this.shop.filters());
@@ -154,6 +163,17 @@ export class ShopExperienceDetailPage {
       replaceUrl: true,
       scroll: 'manual',
     });
+  }
+
+  /** Añade la fecha y las plazas elegidas al carrito; sin sesión, lleva al login y vuelve aquí. */
+  addToCart(): void {
+    const departure = this.store.selectedDeparture();
+    if (!departure) return;
+    if (!this.auth.isAuthenticated()) {
+      void this.router.navigate(['/login'], { queryParams: { returnUrl: this.router.url } });
+      return;
+    }
+    void this.cart.add(departure.id, this.store.spots());
   }
 
   reload(): void {
