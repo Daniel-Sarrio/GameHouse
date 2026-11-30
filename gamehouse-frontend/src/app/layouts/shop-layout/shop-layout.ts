@@ -4,11 +4,12 @@ import { AuthStore } from '../../auth/auth.store';
 import { Avatar } from '../../shared/components/avatar/avatar';
 import { Loader } from '../../shared/components/loader/loader';
 import { ThemeToggle } from '../../shared/components/theme-toggle/theme-toggle';
+import { CartIcon } from '../../shared/components/cart-icon/cart-icon';
 
 /** Layout público del home y del shop: no exige sesión, pero la reconoce si existe. */
 @Component({
   selector: 'app-shop-layout',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Avatar, Loader, ThemeToggle],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Avatar, Loader, ThemeToggle, CartIcon],
   template: `
     <app-loader />
     <header class="sticky top-0 z-20 border-b border-slate-200 bg-superficie/90 backdrop-blur">
@@ -24,6 +25,8 @@ import { ThemeToggle } from '../../shared/components/theme-toggle/theme-toggle';
         <div class="ml-auto flex items-center gap-2">
           <app-theme-toggle />
           @if (auth.user(); as user) {
+            <!-- Carrito con el número de plazas: visible en la tienda y en el detalle. -->
+            <app-cart-icon />
             <a routerLink="/dashboard" class="flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-semibold text-slate-700 no-underline hover:bg-slate-100">
               <app-avatar [url]="user.avatarUrl" [name]="user.name || user.email" />
               <span class="hidden sm:inline">Mi panel</span>

@@ -6,6 +6,11 @@ import { AlertService } from './alert.service';
 
 export type QueryValue = string | number | boolean | readonly (string | number)[] | null | undefined;
 
+/** Opciones de las escrituras: cabeceras adicionales, como Idempotency-Key. */
+export interface WriteOptions {
+  headers?: Record<string, string>;
+}
+
 export interface GetOptions {
   /** Se omiten los valores vacíos; los arrays se envían separados por comas. */
   params?: Record<string, QueryValue>;
@@ -25,16 +30,16 @@ export class ApiService {
     return this.send(this.http.get<T>(this.url(path), { params }), options.signal, options.timeoutMs);
   }
 
-  post<T>(path: string, body: unknown): Promise<T> {
-    return this.send(this.http.post<T>(this.url(path), body));
+  post<T>(path: string, body: unknown, options: WriteOptions = {}): Promise<T> {
+    return this.send(this.http.post<T>(this.url(path), body, { headers: options.headers }));
   }
 
-  patch<T>(path: string, body: unknown): Promise<T> {
-    return this.send(this.http.patch<T>(this.url(path), body));
+  patch<T>(path: string, body: unknown, options: WriteOptions = {}): Promise<T> {
+    return this.send(this.http.patch<T>(this.url(path), body, { headers: options.headers }));
   }
 
-  delete<T>(path: string): Promise<T> {
-    return this.send(this.http.delete<T>(this.url(path)));
+  delete<T>(path: string, options: WriteOptions = {}): Promise<T> {
+    return this.send(this.http.delete<T>(this.url(path), { headers: options.headers }));
   }
 
   private url(path: string): string {

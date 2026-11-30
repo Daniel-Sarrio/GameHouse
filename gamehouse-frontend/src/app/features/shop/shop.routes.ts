@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { authGuard } from '../../auth/auth.guard';
 
 // Rutas públicas: home, listado (filtros/búsqueda/página en la URL) y detalle por slug.
 export const SHOP_ROUTES: Routes = [
@@ -18,5 +19,12 @@ export const SHOP_ROUTES: Routes = [
     title: 'Experiencia · GameHouse',
     loadComponent: () =>
       import('./pages/experience-detail/shop-experience-detail.page').then((m) => m.ShopExperienceDetailPage),
+  },
+  {
+    // Carrito persistente: solo con sesión (el backend también lo exige con el middleware auth).
+    path: 'carrito',
+    title: 'Tu carrito · GameHouse',
+    canActivate: [authGuard],
+    loadComponent: () => import('../cart/pages/cart-page/cart-page').then((m) => m.CartPage),
   },
 ];

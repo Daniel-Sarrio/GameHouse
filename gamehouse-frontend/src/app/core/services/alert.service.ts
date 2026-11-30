@@ -7,6 +7,20 @@ export class AlertService {
   // El tema se resuelve al mostrar la alerta: así los servicios de API no dependen del DOM.
   private readonly injector = inject(Injector);
 
+  /** Aviso breve de éxito que no interrumpe (toast en la esquina). */
+  success(message: string): void {
+    void Swal.fire({
+      toast: true,
+      position: 'bottom-end',
+      icon: 'success',
+      title: message,
+      showConfirmButton: false,
+      timer: 2500,
+      timerProgressBar: true,
+      theme: this.injector.get(ThemeStore).theme(),
+    });
+  }
+
   error(message: string): void {
     void Swal.fire({
       icon: 'error',
