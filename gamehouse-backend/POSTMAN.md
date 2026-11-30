@@ -99,6 +99,15 @@ Para comentar inicia sesión antes (las cookies las gestiona Postman) y envía `
 
 Devuelve 201. Sin sesión devuelve 401; una valoración fuera de 1-5, un texto vacío o campos extra como `userId` devuelven 400. Para borrar: `DELETE {{baseUrl}}/api/shop/experiences/{{slug}}/comments/{{commentId}}` con `X-Requested-With`; solo el autor o un ADMIN (si no, 403).
 
+## Carrito
+
+Todas las rutas exigen sesión y las escrituras `X-Requested-With: XMLHttpRequest`.
+
+- `GET {{baseUrl}}/api/cart` devuelve el carrito con los totales recalculados.
+- `POST {{baseUrl}}/api/cart/items` con `{ "departureId": 30, "quantity": 2 }` y la cabecera `Idempotency-Key: {{$guid}}`. Devuelve 201. Si repites la petición con la **misma** clave, recibes la misma respuesta con `Idempotent-Replayed: true` y la cantidad no se suma otra vez. Sin la cabecera, 400; la misma clave con otro cuerpo, 422; sin plazas suficientes, 409.
+- `PATCH {{baseUrl}}/api/cart/items/{{itemId}}` con `{ "quantity": 3 }` fija la cantidad.
+- `DELETE {{baseUrl}}/api/cart/items/{{itemId}}` quita una línea y `DELETE {{baseUrl}}/api/cart` vacía el carrito.
+
 ## Likes a experiencias
 
 Todas las rutas exigen sesión (inicia sesión antes) y las escrituras `X-Requested-With: XMLHttpRequest`:

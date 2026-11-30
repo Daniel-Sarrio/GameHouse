@@ -65,6 +65,7 @@ Para una base vacía, aplica primero `database.sql` con tu cliente PostgreSQL. N
 | Shop (público) | `GET /api/shop/categories`, `GET /api/shop/hosts`, `GET /api/shop/locations`, `GET /api/shop/experiences`, `GET /api/shop/experiences/:slug`, `GET /api/shop/experiences/:slug/departures` |
 | Comentarios | `GET /api/shop/experiences/:slug/comments` (público), `POST /api/shop/experiences/:slug/comments` y `DELETE /api/shop/experiences/:slug/comments/:id` (requieren sesión), `GET /api/shop/experiences/:slug/comments/insights` (análisis IA, público) |
 | Opiniones (ADMIN) | `GET /api/reviews/experiences`, `GET /api/reviews/experiences/:id/comments`, `GET` y `POST /api/reviews/experiences/:id/analysis`, `DELETE /api/reviews/comments/:id` |
+| Carrito (requiere sesión) | `GET /api/cart`, `POST /api/cart/items` (con `Idempotency-Key`), `PATCH /api/cart/items/:itemId`, `DELETE /api/cart/items/:itemId`, `DELETE /api/cart` |
 | Likes (requieren sesión) | `GET /api/likes`, `POST /api/likes/:slug`, `DELETE /api/likes/:slug` |
 | Usuarios (ADMIN) | `GET /api/users`, `GET /api/users/active`, `GET /api/users/deleted`, `GET /api/users/:id`, `POST /api/users`, `PATCH /api/users/:id`, `PATCH /api/users/:id/active`, `PATCH /api/users/:id/softdelete` |
 
@@ -169,6 +170,26 @@ El agente IA (`gamehouse-agent`) lee los comentarios de una experiencia y devuel
 - `GET /experiences/:id/analysis`: `{ commentCount, generating, lastFailedAt, analysis }`. `analysis` incluye `positives`, `negatives` y `sentiment` (`positive`, `neutral`, `negative` y `score` de -1 a 1).
 - `POST /experiences/:id/analysis`: lanza el análisis en segundo plano (202) aunque esté al día y sin esperar la pausa tras un fallo. Basta con una opinión; sin ninguna, responde 409. Límite de 20 cada 15 minutos.
 - `DELETE /comments/:id`: borrado lógico de cualquier comentario.
+
+### Carrito
+
+Carrito persistente por usuario. Pagos reales, orders y bookings definitivos llegarán en una fase posterior. `migrations/012_cart.sql` (`npm run migrate:cart`, incluida en `npm run migrate`) crea:
+
+- `carts`: un carrito por usuario.
+- `cart_items`: una línea por departure (evento), con un máximo de 20 plazas y sin duplicados (`UNIQUE (cart_id, event_id)`). El precio no se copia: siempre se usa el vigente del evento.
+- `idempotency_keys`: claves por usuario con la respuesta guardada, reutilizables por el futuro checkout. Se borran a las 24 horas.
+
+Todas las rutas de `/api/cart` pasan por `authenticate`. Cada escritura es una transacción:
+
+1. `BEGIN`.
+2. `SELECT ... FOR UPDATE` del carrito del usuario: dos peticiones simultáneas del mismo usuario se ejecutan en fila y ninguna pierde la suma de la otra.
+3. `SELECT ... FOR SHARE` de la departure: su estado y capacidad no cambian mientras se valida.
+4. Validar la disponibilidad: departure programada, futura y de una experiencia publicada, y plazas ≤ libres, con un tope de 20.
+5. Escribir y `COMMIT`. Ante cualquier error, `ROLLBACK`.
+
+**Idempotencia.** `POST /api/cart/items` suma plazas, así que exige la cabecera `Idempotency-Key` (un UUID por intento). La clave y la respuesta se guardan en la misma transacción. Un reintento con la misma clave devuelve la respuesta original con `Idempotent-Replayed: true` y sin volver a sumar, aunque llegue en paralelo: la segunda petición espera al `COMMIT` de la primera. La misma clave con otro cuerpo devuelve 422. `PATCH` (fija la cantidad) y `DELETE` son idempotentes por naturaleza.
+
+**Respuesta.** Todas las rutas devuelven el carrito: `items` (con `unitPrice`, `subtotal`, `departure.maxQuantity` e `issue`: `unavailable` o `insufficient_spots`), `totalItems`, `total` (solo líneas válidas), `currency` y `hasIssues`. Errores: 404 si la fecha ya no es reservable o la línea no existe, 409 si no hay plazas suficientes. Las plazas libres son hoy la capacidad; cuando haya reservas, solo hay que restar las ocupadas en `availableSpots` (`src/models/cart.model.js`).
 
 ### Likes
 
