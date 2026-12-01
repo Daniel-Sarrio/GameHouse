@@ -17,7 +17,8 @@
     "migrate:comments": "node migrate-comments.js",
     "migrate:likes": "node migrate-likes.js",
     "migrate:insights": "node migrate-insights.js",
-    "migrate:cart": "node migrate-cart.js"
+    "migrate:cart": "node migrate-cart.js",
+    "migrate:checkout": "node migrate-checkout.js"
   },
   "dependencies": {
     "argon2": "^0.45.1",

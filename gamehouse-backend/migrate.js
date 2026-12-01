@@ -10,6 +10,7 @@ const migrateComments = require('./migrate-comments');
 const migrateLikes = require('./migrate-likes');
 const migrateInsights = require('./migrate-insights');
 const migrateCart = require('./migrate-cart');
+const migrateCheckout = require('./migrate-checkout');
 
 async function migrateAllowedRoles(client) {
   // No se eliminan ni reasignan usuarios si una base antigua contiene roles no válidos.
@@ -88,8 +89,9 @@ async function migrate() {
       await migrateLikes(client);
       await migrateInsights(client);
       await migrateCart(client);
+      await migrateCheckout(client);
       await client.query('COMMIT');
-      console.log('Migración aplicada: catálogo, integridad asociativa, autenticación, perfiles e índices del shop, comentarios, likes, análisis de opiniones y carrito.');
+      console.log('Migración aplicada: catálogo, integridad asociativa, autenticación, perfiles e índices del shop, comentarios, likes, análisis de opiniones, carrito y checkout.');
       return;
     }
     await client.query(`
@@ -388,6 +390,7 @@ async function migrate() {
     await migrateLikes(client);
     await migrateInsights(client);
     await migrateCart(client);
+    await migrateCheckout(client);
     await client.query('COMMIT');
     console.log('Migración de experiences y events completada.');
   } catch (error) {
