@@ -20,6 +20,13 @@ export const routes: Routes = [
       { path: 'dashboard', title: 'Dashboard · GameHouse', loadComponent: () => import('./features/dashboard/dashboard.page').then(m => m.DashboardPage) },
       { path: 'perfil', title: 'Mi perfil · GameHouse', loadComponent: () => import('./features/profile/profile.page').then(m => m.ProfilePage) },
       { path: 'usuarios', canActivate: [adminGuard], title: 'Usuarios · GameHouse', loadChildren: () => import('./features/users/users.routes').then(m => m.USERS_ROUTES) },
+      { path: 'mis-compras', title: 'Mis compras · GameHouse', loadComponent: () => import('./features/orders/pages/my-orders/my-orders').then(m => m.MyOrders) },
+      {
+        path: 'pedidos',
+        canActivate: [adminGuard],
+        title: 'Gestión de pedidos · GameHouse',
+        loadComponent: () => import('./features/orders/pages/sales-admin/sales-admin').then((m) => m.SalesAdmin),
+      },
       { path: 'sin-acceso', title: 'Acceso restringido · GameHouse', loadComponent: () => import('./auth/access-denied.page').then(m => m.AccessDeniedPage) },
       {
         path: '',

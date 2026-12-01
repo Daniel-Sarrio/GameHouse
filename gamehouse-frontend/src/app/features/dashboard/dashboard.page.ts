@@ -60,6 +60,7 @@ import { AuthStore } from '../../auth/auth.store';
             Gestiona tu nombre, teléfono y avatar desde tu área personal.
           </p>
           <a class="boton boton-primario" routerLink="/perfil">Ir a mi perfil →</a>
+          <a class="boton boton-secundario ml-2" routerLink="/mis-compras">Mis compras →</a>
         </section>
       }
     </section>
@@ -79,6 +80,12 @@ export class DashboardPage {
       symbol: '▦',
       title: 'Eventos',
       description: 'Gestiona las fechas y la disponibilidad de cada evento.',
+    },
+    {
+      path: '/pedidos',
+      symbol: '€',
+      title: 'Gestión de pedidos',
+      description: 'Pedidos, pagos y reservas de todos los usuarios, con la facturación.',
     },
     {
       path: '/opiniones',
