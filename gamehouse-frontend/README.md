@@ -91,6 +91,14 @@ Solo con sesión. Lo comparten la tienda, el detalle y la página del carrito:
 
 `CartStore` carga el carrito al iniciar sesión y lo vacía al cerrarla. Al añadir genera una `Idempotency-Key` por intento y la reutiliza si se reintenta lo mismo, así una petición que llegó al servidor pero cuya respuesta se perdió no suma dos veces. Los +/− actualizan la cantidad y el total al momento y envían un único `PATCH` con el valor final cuando se dejan de pulsar; si el servidor lo rechaza, se recarga el carrito real. `ApiService` admite cabeceras en `post`, `patch` y `delete`, y `AlertService.success` muestra avisos breves.
 
+## Checkout, Mis compras y gestión de pedidos
+
+- **Carrito → checkout**: "Finalizar compra" llama a `POST /checkout` con una `Idempotency-Key` que se conserva hasta que sale bien (un reintento nunca crea dos pedidos). Después vacía el carrito y abre `/mis-compras?pedido=ID`. El pago es simulado.
+- **`/mis-compras`** (cualquier usuario, enlace en el menú y en el dashboard): pedidos con sus líneas, el código de cada entrada y el estado del pago.
+- **`/pedidos`** (ADMIN, "Gestión de pedidos"): todos los pedidos con su cliente, filtro por estado y el total facturado.
+
+Las dos páginas reutilizan `features/orders/components/order-card`.
+
 ## Opiniones (ADMIN)
 
 `/opiniones` (protegida con `adminGuard`; enlace en el menú y en el dashboard) lista las experiencias con opiniones, publicadas o no, y su estado de análisis. Al elegir una (`/opiniones?experiencia=ID`) se muestran:
@@ -107,6 +115,7 @@ Solo con sesión. Lo comparten la tienda, el detalle y la página del carrito:
 | Comentarios | `GET /api/shop/experiences/:slug/comments`; con sesión `POST` y `DELETE /api/shop/experiences/:slug/comments/:id` |
 | Opiniones (ADMIN) | `GET /api/reviews/experiences`, `/experiences/:id/comments`, `GET`/`POST /experiences/:id/analysis`, `DELETE /api/reviews/comments/:id` |
 | Carrito (con sesión) | `GET/DELETE /api/cart`, `POST /api/cart/items`, `PATCH/DELETE /api/cart/items/:itemId` |
+| Checkout y pedidos (con sesión) | `POST /api/checkout`, `GET /api/orders`; ADMIN: `GET /api/sales` |
 | Likes (con sesión) | `GET /api/likes`, `POST /api/likes/:slug`, `DELETE /api/likes/:slug` |
 | Login / sesión | `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/refresh`, `POST /api/auth/logout` |
 | Perfil propio | `GET/PATCH /api/profiles/me` |

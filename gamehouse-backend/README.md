@@ -66,6 +66,7 @@ Para una base vacía, aplica primero `database.sql` con tu cliente PostgreSQL. N
 | Comentarios | `GET /api/shop/experiences/:slug/comments` (público), `POST /api/shop/experiences/:slug/comments` y `DELETE /api/shop/experiences/:slug/comments/:id` (requieren sesión), `GET /api/shop/experiences/:slug/comments/insights` (análisis IA, público) |
 | Opiniones (ADMIN) | `GET /api/reviews/experiences`, `GET /api/reviews/experiences/:id/comments`, `GET` y `POST /api/reviews/experiences/:id/analysis`, `DELETE /api/reviews/comments/:id` |
 | Carrito (requiere sesión) | `GET /api/cart`, `POST /api/cart/items` (con `Idempotency-Key`), `PATCH /api/cart/items/:itemId`, `DELETE /api/cart/items/:itemId`, `DELETE /api/cart` |
+| Checkout y pedidos (requieren sesión) | `POST /api/checkout` (con `Idempotency-Key`), `GET /api/orders`, `GET /api/orders/:id`; ADMIN: `GET /api/sales`, `GET /api/sales/:id` |
 | Likes (requieren sesión) | `GET /api/likes`, `POST /api/likes/:slug`, `DELETE /api/likes/:slug` |
 | Usuarios (ADMIN) | `GET /api/users`, `GET /api/users/active`, `GET /api/users/deleted`, `GET /api/users/:id`, `POST /api/users`, `PATCH /api/users/:id`, `PATCH /api/users/:id/active`, `PATCH /api/users/:id/softdelete` |
 
@@ -190,6 +191,29 @@ Todas las rutas de `/api/cart` pasan por `authenticate`. Cada escritura es una t
 **Idempotencia.** `POST /api/cart/items` suma plazas, así que exige la cabecera `Idempotency-Key` (un UUID por intento). La clave y la respuesta se guardan en la misma transacción. Un reintento con la misma clave devuelve la respuesta original con `Idempotent-Replayed: true` y sin volver a sumar, aunque llegue en paralelo: la segunda petición espera al `COMMIT` de la primera. La misma clave con otro cuerpo devuelve 422. `PATCH` (fija la cantidad) y `DELETE` son idempotentes por naturaleza.
 
 **Respuesta.** Todas las rutas devuelven el carrito: `items` (con `unitPrice`, `subtotal`, `departure.maxQuantity` e `issue`: `unavailable` o `insufficient_spots`), `totalItems`, `total` (solo líneas válidas), `currency` y `hasIssues`. Errores: 404 si la fecha ya no es reservable o la línea no existe, 409 si no hay plazas suficientes. Las plazas libres son hoy la capacidad; cuando haya reservas, solo hay que restar las ocupadas en `availableSpots` (`src/models/cart.model.js`).
+
+### Checkout y pedidos
+
+`migrations/013_checkout.sql` (`npm run migrate:checkout`, incluida en `npm run migrate`) crea 4 tablas. También se puede abrir y ejecutar en la Query Tool de pgAdmin. La "variant" de cada línea es la departure: una fila de `events`, con precio, plazas (`capacity`), fechas y `status`.
+
+| Tabla | Campos principales |
+| --- | --- |
+| `orders` | `user_id`, `amount`, `currency`, `status` (`pending`, `paid`, `cancelled`) |
+| `order_items` | `order_id`, `event_id`, `unit_price` (precio en el momento de la compra), `quantity`, `subtotal` |
+| `payments` | `order_id`, `amount`, `provider` (`simulated` por ahora), `status` |
+| `bookings` | `order_id`, `order_item_id`, `user_id`, `event_id`, `quantity`, `amount`, `code` (entrada `GH-XXXXXXXX`), `status` |
+
+`POST /api/checkout` (sesión + `Idempotency-Key`) hace todo en una transacción:
+
+1. `BEGIN` y reclamar la clave: repetir el checkout devuelve el mismo pedido.
+2. `SELECT ... FOR UPDATE` del carrito y de sus líneas.
+3. `SELECT ... FOR UPDATE` de las departures, en orden de id para evitar bloqueos cruzados. Después, una consulta nueva comprueba estado, precio y plazas libres.
+4. Insertar `orders` (`pending`), las `order_items`, el `payment` (`completed`, simulado) y una `booking` por línea, y marcar el pedido como `paid`.
+5. Vaciar el carrito y `COMMIT`.
+
+Si una fecha ya no está disponible o no quedan plazas, se hace `ROLLBACK` (409 con el detalle por línea): no se crea nada y el carrito se conserva. Dos compras simultáneas por las últimas plazas nunca superan el aforo.
+
+Las plazas libres son `capacity` menos las plazas de `bookings` confirmadas (`AVAILABLE_SPOTS` en `src/repos/shop.repo.js`), y lo usan la tienda, el carrito y el checkout. `GET /api/orders` devuelve los pedidos del usuario ("Mis compras") con líneas, pago y reservas. `GET /api/sales` (ADMIN) devuelve todos los pedidos, con filtro `status` y la facturación de los pagados (`revenue`). Los pedidos no se borran en cascada con el usuario: son historial de ventas.
 
 ### Likes
 

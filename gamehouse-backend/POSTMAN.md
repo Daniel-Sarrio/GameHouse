@@ -108,6 +108,12 @@ Todas las rutas exigen sesión y las escrituras `X-Requested-With: XMLHttpReques
 - `PATCH {{baseUrl}}/api/cart/items/{{itemId}}` con `{ "quantity": 3 }` fija la cantidad.
 - `DELETE {{baseUrl}}/api/cart/items/{{itemId}}` quita una línea y `DELETE {{baseUrl}}/api/cart` vacía el carrito.
 
+## Checkout y pedidos
+
+- `POST {{baseUrl}}/api/checkout` sin cuerpo, con `X-Requested-With: XMLHttpRequest` e `Idempotency-Key: {{$guid}}`. Convierte el carrito en un pedido pagado (pago simulado) con sus reservas y devuelve 201 con el pedido. Repetirlo con la misma clave devuelve el mismo pedido (`Idempotent-Replayed: true`). Con el carrito vacío o sin plazas suficientes devuelve 409.
+- `GET {{baseUrl}}/api/orders` devuelve tus compras y `GET {{baseUrl}}/api/orders/{{orderId}}` una de ellas.
+- `GET {{baseUrl}}/api/sales?status=paid` (ADMIN) devuelve todos los pedidos con la facturación.
+
 ## Likes a experiencias
 
 Todas las rutas exigen sesión (inicia sesión antes) y las escrituras `X-Requested-With: XMLHttpRequest`:
