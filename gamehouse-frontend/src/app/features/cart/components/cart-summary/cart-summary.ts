@@ -1,11 +1,11 @@
-import { Component, input } from '@angular/core';
+import { Component, input, output } from '@angular/core';
 import { LucideLock } from '@lucide/angular';
 import { Cart } from '../../../../core/models/cart.model';
 import { priceText } from '../../../../core/utils/shop.utils';
 
 /**
  * Resumen del carrito. El total viene recalculado del servidor con el precio vigente de cada fecha.
- * El botón de pago es el punto de integración del checkout, que llegará en una fase posterior.
+ * "Finalizar compra" lanza el checkout (pago simulado hasta que se integre la pasarela real).
  */
 @Component({
   selector: 'app-cart-summary',
@@ -24,10 +24,11 @@ import { priceText } from '../../../../core/utils/shop.utils';
       @if (cart().hasIssues) {
         <p class="aviso" role="status">Hay fechas que necesitan tu atención. No cuentan en el total.</p>
       }
-      <button type="button" class="boton boton-primario w-full" disabled>
-        <svg lucideLock [size]="16" aria-hidden="true"></svg> Continuar al pago
+      <button type="button" class="boton boton-primario w-full" [disabled]="busy() || cart().hasIssues || !cart().items.length"
+        (click)="checkout.emit()">
+        <svg lucideLock [size]="16" aria-hidden="true"></svg> {{ busy() ? 'Procesando…' : 'Finalizar compra' }}
       </button>
-      <p class="m-0 text-center text-xs text-slate-500">El pago online estará disponible próximamente. Tu carrito se guarda en tu cuenta.</p>
+      <p class="m-0 text-center text-xs text-slate-500">Pago simulado: no se realiza ningún cargo real. Recibirás tus entradas en «Mis compras».</p>
     </aside>
   `,
   styles: [`
@@ -38,5 +39,7 @@ import { priceText } from '../../../../core/utils/shop.utils';
 })
 export class CartSummary {
   readonly cart = input.required<Cart>();
+  readonly busy = input(false);
+  readonly checkout = output<void>();
   readonly price = priceText;
 }

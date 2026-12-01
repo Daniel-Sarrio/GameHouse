@@ -1,5 +1,6 @@
 import { Component, inject } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
+import { AlertService } from '../../../../core/services/alert.service';
 import { LucideArrowLeft, LucideShoppingCart } from '@lucide/angular';
 import { NgxSkeletonLoaderComponent } from 'ngx-skeleton-loader';
 import { CartStore } from '../../../../core/stores/cart.store';
@@ -54,7 +55,7 @@ import { CartSummary } from '../../components/cart-summary/cart-summary';
               </li>
             }
           </ul>
-          <app-cart-summary class="lg:sticky lg:top-24" [cart]="store.cart()" />
+          <app-cart-summary class="lg:sticky lg:top-24" [cart]="store.cart()" [busy]="store.checkingOut()" (checkout)="checkout()" />
         </div>
       }
     </section>
@@ -69,10 +70,19 @@ import { CartSummary } from '../../components/cart-summary/cart-summary';
 })
 export class CartPage {
   readonly store = inject(CartStore);
+  private readonly router = inject(Router);
+  private readonly alerts = inject(AlertService);
 
   constructor() {
     // Al entrar se recarga: la disponibilidad y los precios pueden haber cambiado desde la última visita.
     void this.store.load();
+  }
+
+  async checkout(): Promise<void> {
+    const order = await this.store.checkout();
+    if (!order) return;
+    this.alerts.success('¡Compra confirmada!');
+    await this.router.navigate(['/mis-compras'], { queryParams: { pedido: order.id } });
   }
 
   clear(): void {

@@ -3,6 +3,8 @@ import { AuthStore } from '../../auth/auth.store';
 import { Cart, CartItem, EMPTY_CART } from '../models/cart.model';
 import { AlertService } from '../services/alert.service';
 import { CartService } from '../services/cart.service';
+import { Order } from '../models/order.model';
+import { OrderService } from '../services/order.service';
 
 /** Intento de añadir pendiente: si falla y se reintenta lo mismo, se reutiliza su Idempotency-Key. */
 // Espera tras el último clic en +/− antes de guardar la cantidad.
@@ -30,6 +32,9 @@ export class CartStore {
   private readonly service = inject(CartService);
   private readonly auth = inject(AuthStore);
   private readonly alerts = inject(AlertService);
+  private readonly orders = inject(OrderService);
+  /** Clave del intento de checkout en curso: si falla y se reintenta, no se crea un segundo pedido. */
+  private checkoutKey: string | null = null;
   private readonly userId = computed(() => this.auth.user()?.id ?? null);
   private revision = 0;
   private pendingAdd: PendingAdd | null = null;
@@ -43,6 +48,7 @@ export class CartStore {
   /** Líneas que se están eliminando. */
   readonly busyItems = signal<ReadonlySet<number>>(new Set());
   readonly clearing = signal(false);
+  readonly checkingOut = signal(false);
 
   readonly totalItems = computed(() => this.cart().totalItems);
   readonly isEmpty = computed(() => this.cart().items.length === 0);
@@ -165,6 +171,29 @@ export class CartStore {
     }
   }
 
+  /**
+   * Finaliza la compra: el servidor crea el pedido, sus líneas, el pago (simulado) y las reservas, y vacía el
+   * carrito. La Idempotency-Key se conserva hasta que termina bien: un reintento nunca crea dos pedidos.
+   * Devuelve el pedido o null si falló (el interceptor ya muestra el motivo).
+   */
+  async checkout(): Promise<Order | null> {
+    if (this.checkingOut() || this.isEmpty() || this.cart().hasIssues) return null;
+    this.checkoutKey ??= crypto.randomUUID();
+    this.checkingOut.set(true);
+    try {
+      const order = await this.orders.checkout(this.checkoutKey);
+      this.checkoutKey = null;
+      this.apply(EMPTY_CART);
+      return order;
+    } catch {
+      // Puede que las plazas hayan cambiado: se recarga el carrito para mostrar qué revisar.
+      void this.load();
+      return null;
+    } finally {
+      this.checkingOut.set(false);
+    }
+  }
+
   async clear(): Promise<void> {
     if (this.clearing()) return;
     this.clearing.set(true);
@@ -201,6 +230,7 @@ export class CartStore {
   private async reset(userId: string | null): Promise<void> {
     this.revision++;
     this.pendingAdd = null;
+    this.checkoutKey = null;
     for (const pending of this.pendingQuantities.values()) clearTimeout(pending.timer);
     this.pendingQuantities.clear();
     this.cart.set(EMPTY_CART);
