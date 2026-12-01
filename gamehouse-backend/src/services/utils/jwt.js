@@ -26,10 +26,11 @@ module.exports = {
   // El payload solo identifica usuario (sub) y sesión (sid): ni rol, ni email, ni datos personales.
   // El rol se lee siempre de PostgreSQL. La caducidad nunca supera la de la sesión.
   signAccessToken: ({ userId, sessionId, sessionExpiresAt }) => {
-    const expiresAt = Math.min(Date.now() + accessTokenTtlMs, new Date(sessionExpiresAt).getTime());
+    // En segundos enteros: exactamente la duración configurada, salvo que la sesión caduque antes.
+    const sessionSeconds = Math.floor((new Date(sessionExpiresAt).getTime() - Date.now()) / 1000);
+    const expiresIn = Math.max(1, Math.min(Math.floor(accessTokenTtlMs / 1000), sessionSeconds));
     const token = jwt.sign({ sid: sessionId }, secret, {
-      algorithm: 'HS256', subject: userId, jwtid: randomUUID(),
-      expiresIn: Math.max(1, Math.floor((expiresAt - Date.now()) / 1000)), issuer, audience,
+      algorithm: 'HS256', subject: userId, jwtid: randomUUID(), expiresIn, issuer, audience,
     });
     return { token, expiresAt: new Date(jwt.decode(token).exp * 1000) };
   },
