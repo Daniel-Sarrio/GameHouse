@@ -10,6 +10,10 @@ const VISIBLE_CATEGORY = 'ec.deleted_at IS NULL AND c.deleted_at IS NULL AND c.i
 // start_datetime es TIMESTAMP sin zona: se compara con LOCALTIMESTAMP.
 const BOOKABLE_DEPARTURE = `ev.deleted_at IS NULL AND ev.is_active AND ev.status = 'scheduled'
   AND ev.start_datetime >= LOCALTIMESTAMP AND l.deleted_at IS NULL`;
+// Plazas libres de una departure (alias ev): capacidad menos las plazas de reservas confirmadas.
+// Única definición, compartida por la tienda, el carrito y el checkout.
+const AVAILABLE_SPOTS = `GREATEST(ev.capacity - COALESCE((SELECT sum(b.quantity) FROM bookings b
+  WHERE b.event_id = ev.id AND b.status = 'confirmed'), 0), 0)::int`;
 
 // Lista blanca: el cliente elige una clave, nunca un fragmento SQL.
 const ORDER_BY = {
@@ -87,7 +91,7 @@ const findExperienceBySlug = async (slug) => {
 };
 
 const findDeparturesByExperience = async (experienceId) => (await pool.query(`SELECT ev.id, ev.sku,
-    ev.start_datetime, ev.end_datetime, ev.price, ev.capacity, ev.image_url,
+    ev.start_datetime, ev.end_datetime, ev.price, ev.capacity, ev.image_url, ${AVAILABLE_SPOTS} AS available_spots,
     l.id AS location_id, l.name AS location_name, l.address, l.city, l.postal_code, l.country,
     c.id AS category_id, c.name AS category_name
   FROM events ev JOIN locations l ON l.id = ev.location_id JOIN categories c ON c.id = ev.category_id
@@ -127,4 +131,5 @@ module.exports = {
   // Reglas compartidas con el carrito: solo se reserva lo que la tienda muestra.
   VISIBLE_EXPERIENCE,
   BOOKABLE_DEPARTURE,
+  AVAILABLE_SPOTS,
 };

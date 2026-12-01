@@ -20,6 +20,7 @@ const commentsRoutes = require('./routes/comments.routes');
 const likesRoutes = require('./routes/likes.routes');
 const reviewsRoutes = require('./routes/reviews.routes');
 const cartRoutes = require('./routes/cart.routes');
+const orderRoutes = require('./routes/orders.routes');
 const { authenticate } = require('./middleware/authentication');
 const { adminWrites, authorizeRoles } = require('./middleware/authorization');
 const AppError = require('./services/utils/app-error');
@@ -77,6 +78,10 @@ app.use('/api/likes', likesRoutes);
 app.use('/api/reviews', reviewsRoutes);
 // Carrito persistente del usuario autenticado (authenticate en todas sus rutas).
 app.use('/api/cart', cartRoutes);
+// Checkout (carrito → orders, order_items, payments y bookings), Mis compras y gestión de pedidos (ADMIN).
+app.use('/api/checkout', orderRoutes.checkout);
+app.use('/api/orders', orderRoutes.orders);
+app.use('/api/sales', orderRoutes.sales);
 
 app.use(notFound);
 app.use(errorHandler);

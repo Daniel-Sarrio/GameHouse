@@ -33,7 +33,8 @@ const loadCart = async (userId, client) => new Cart(await repo.findItems(userId,
 const checkAvailability = async (client, eventId, quantity) => {
   const departure = await repo.lockBookableDeparture(client, eventId);
   if (!departure) throw new AppError('Esta fecha ya no está disponible para reservar.', 404);
-  const max = maxQuantity(departure.capacity);
+  const max = maxQuantity(departure.available_spots);
+  if (!max) throw new AppError('Esta fecha está completa.', 409);
   if (quantity > max) {
     throw new AppError(`Solo puedes reservar ${max} ${max === 1 ? 'plaza' : 'plazas'} para esta fecha.`, 409,
       [{ field: 'quantity', message: `Máximo ${max}.` }]);

@@ -1,5 +1,5 @@
 const pool = require('../config/database');
-const { VISIBLE_EXPERIENCE, BOOKABLE_DEPARTURE } = require('./shop.repo');
+const { VISIBLE_EXPERIENCE, BOOKABLE_DEPARTURE, AVAILABLE_SPOTS } = require('./shop.repo');
 
 // Las escrituras reciben el cliente de una transacción abierta por el servicio (BEGIN ... COMMIT).
 
@@ -19,7 +19,7 @@ const touchCart = (client, cartId) => client.query('UPDATE carts SET updated_at 
  * FOR SHARE: nadie puede cambiar su capacidad o su estado mientras se valida la disponibilidad.
  */
 const lockBookableDeparture = async (client, eventId) => (await client.query(
-  `SELECT ev.id, ev.capacity FROM events ev
+  `SELECT ev.id, ev.capacity, ${AVAILABLE_SPOTS} AS available_spots FROM events ev
     JOIN experiences e ON e.id = ev.experience_id JOIN hosts h ON h.id = e.host_id
     JOIN locations l ON l.id = ev.location_id
     WHERE ev.id = $1 AND ${BOOKABLE_DEPARTURE} AND ${VISIBLE_EXPERIENCE}
@@ -53,7 +53,7 @@ const clear = (client, cartId) => client.query('DELETE FROM cart_items WHERE car
  */
 const findItems = async (userId, client = pool) => (await client.query(
   `SELECT ci.id, ci.quantity, ci.created_at, ci.updated_at,
-      ev.id AS event_id, ev.start_datetime, ev.end_datetime, ev.price, ev.capacity, ev.image_url AS event_image,
+      ev.id AS event_id, ev.start_datetime, ev.end_datetime, ev.price, ev.capacity, ${AVAILABLE_SPOTS} AS available_spots, ev.image_url AS event_image,
       e.id AS experience_id, e.name AS experience_name, e.slug AS experience_slug, e.image_url AS experience_image,
       l.name AS location_name, l.city AS location_city,
       (${BOOKABLE_DEPARTURE} AND ${VISIBLE_EXPERIENCE}) AS bookable
