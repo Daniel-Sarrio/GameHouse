@@ -466,7 +466,8 @@ CREATE INDEX IF NOT EXISTS idempotency_keys_created_idx ON idempotency_keys (cre
 
 -- Checkout: POST /api/checkout convierte el carrito en estas 4 tablas dentro de una sola transacción.
 -- La "variant" es la departure: una fila de events (precio, plazas = capacity, fechas y status).
--- El pago todavía es simulado (provider 'simulated'); la pasarela real llegará en una fase posterior.
+-- El pedido nace 'pending' con sus plazas retenidas; /api/payments lo cobra con Stripe (PaymentIntents)
+-- y lo confirma. Los pedidos anteriores a Stripe conservan su pago 'simulated'.
 
 CREATE TABLE IF NOT EXISTS orders (
   id SERIAL PRIMARY KEY,
@@ -475,10 +476,13 @@ CREATE TABLE IF NOT EXISTS orders (
   currency CHAR(3) NOT NULL DEFAULT 'EUR',
   status VARCHAR(20) NOT NULL DEFAULT 'pending'
     CONSTRAINT orders_status CHECK (status IN ('pending', 'paid', 'cancelled')),
+  -- Hasta cuándo se retienen las plazas de un pedido pendiente de pago.
+  expires_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS orders_user_idx ON orders (user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS orders_pending_expiry_idx ON orders (expires_at) WHERE status = 'pending';
 
 -- Precio unitario copiado en el momento de la compra: si el evento cambia de precio, el pedido no cambia.
 CREATE TABLE IF NOT EXISTS order_items (
@@ -498,12 +502,21 @@ CREATE TABLE IF NOT EXISTS payments (
   provider VARCHAR(30) NOT NULL DEFAULT 'simulated',
   status VARCHAR(20) NOT NULL DEFAULT 'pending'
     CONSTRAINT payments_status CHECK (status IN ('pending', 'completed', 'failed', 'refunded')),
-  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+  -- Un único PaymentIntent por pago; la clave de idempotencia hace que repetir su creación devuelva el mismo.
+  stripe_payment_intent_id VARCHAR(255),
+  idempotency_key UUID NOT NULL DEFAULT gen_random_uuid(),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS payments_order_idx ON payments (order_id);
+CREATE UNIQUE INDEX IF NOT EXISTS payments_order_unique ON payments (order_id);
+CREATE UNIQUE INDEX IF NOT EXISTS payments_intent_unique ON payments (stripe_payment_intent_id)
+  WHERE stripe_payment_intent_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS payments_idempotency_unique ON payments (idempotency_key);
 
 -- Una reserva (entrada) por línea del pedido, con un código para presentar el día del evento.
--- Las reservas confirmadas ocupan plazas: las plazas libres = capacity - plazas confirmadas.
+-- 'pending' retiene las plazas mientras se paga; 'confirmed' es la entrada pagada. Las dos ocupan aforo:
+-- plazas libres = capacity - plazas pendientes y confirmadas.
 CREATE TABLE IF NOT EXISTS bookings (
   id SERIAL PRIMARY KEY,
   order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
@@ -514,8 +527,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   amount DECIMAL(10,2) NOT NULL CHECK (amount >= 0),
   code VARCHAR(20) NOT NULL UNIQUE,
   status VARCHAR(20) NOT NULL DEFAULT 'confirmed'
-    CONSTRAINT bookings_status CHECK (status IN ('confirmed', 'cancelled')),
+    CONSTRAINT bookings_status CHECK (status IN ('pending', 'confirmed', 'cancelled')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
-CREATE INDEX IF NOT EXISTS bookings_event_idx ON bookings (event_id) WHERE status = 'confirmed';
+CREATE INDEX IF NOT EXISTS bookings_event_idx ON bookings (event_id) WHERE status IN ('pending', 'confirmed');
 CREATE INDEX IF NOT EXISTS bookings_user_idx ON bookings (user_id);

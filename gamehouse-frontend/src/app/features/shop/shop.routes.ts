@@ -27,4 +27,11 @@ export const SHOP_ROUTES: Routes = [
     canActivate: [authGuard],
     loadComponent: () => import('../cart/pages/cart-page/cart-page').then((m) => m.CartPage),
   },
+  {
+    // Pago con Stripe de un pedido pendiente (tras el checkout o desde Mis compras). Solo con sesión.
+    path: 'pago/:orderId',
+    title: 'Pago · GameHouse',
+    canActivate: [authGuard],
+    loadComponent: () => import('../payments/pages/payment-page/payment-page').then((m) => m.PaymentPage),
+  },
 ];

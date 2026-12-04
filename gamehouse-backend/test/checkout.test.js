@@ -103,26 +103,29 @@ test('el checkout exige Idempotency-Key y un carrito con algo', async () => {
   assert.equal(await count('orders'), 0);
 });
 
-test('el checkout crea las 4 tablas en una transacción y vacía el carrito', async () => {
+test('el checkout crea las 4 tablas en una transacción, deja el pedido pendiente de pago y vacía el carrito', async () => {
   await add(alice, ev.main, 2);
   await add(alice, ev.cheap, 1);
   const result = await checkout(alice);
   assert.equal(result.status, 201, JSON.stringify(result.data));
   const order = result.data.data;
-  assert.equal(order.status, 'paid');
+  // El checkout no cobra: el pedido espera el pago con Stripe y retiene sus plazas 15 minutos.
+  assert.equal(order.status, 'pending');
+  const holdMinutes = (new Date(order.expiresAt) - Date.now()) / 60000;
+  assert.ok(holdMinutes > 14 && holdMinutes <= 15, `retención de ${holdMinutes} min`);
   assert.equal(order.amount, 36);
   assert.equal(order.items.length, 2);
   assert.deepEqual(order.items.map((item) => [item.departure.id, item.quantity, item.unitPrice, item.subtotal]),
     [[ev.main, 2, 15.5, 31], [ev.cheap, 1, 5, 5]]);
   assert.deepEqual({ ...order.payment, id: undefined, createdAt: undefined },
-    { id: undefined, amount: 36, provider: 'simulated', status: 'completed', createdAt: undefined });
+    { id: undefined, amount: 36, provider: 'stripe', status: 'pending', createdAt: undefined });
   assert.equal(order.bookings.length, 2);
-  assert.ok(order.bookings.every((booking) => booking.status === 'confirmed' && /^GH-[A-Z2-9]{8}$/.test(booking.code)));
+  assert.ok(order.bookings.every((booking) => booking.status === 'pending' && /^GH-[A-Z2-9]{8}$/.test(booking.code)));
   assert.deepEqual([await count('orders'), await count('order_items'), await count('payments'), await count('bookings')], [1, 2, 1, 2]);
   assert.equal((await request('GET', '/api/cart', { token: alice.token })).data.data.totalItems, 0);
 });
 
-test('las reservas ocupan plazas en la tienda y el carrito', async () => {
+test('las reservas pendientes de pago ya ocupan plazas en la tienda y el carrito', async () => {
   assert.equal(await spotsOf(ev.main), 28);
   assert.equal(await spotsOf(ev.cheap), 9);
   // 10 de capacidad y 1 reservada: no caben 10 más.
@@ -158,7 +161,7 @@ test('dos compras simultáneas por las últimas plazas: solo una se confirma y n
   assert.equal((await add(carol, ev.last, 2)).status, 201);
   const results = await Promise.all([checkout(alice), checkout(carol)]);
   assert.deepEqual(results.map((result) => result.status).sort(), [201, 409]);
-  const booked = (await pool.query("SELECT sum(quantity)::int AS total FROM bookings WHERE event_id = $1 AND status = 'confirmed'", [ev.last])).rows[0].total;
+  const booked = (await pool.query("SELECT sum(quantity)::int AS total FROM bookings WHERE event_id = $1 AND status IN ('pending', 'confirmed')", [ev.last])).rows[0].total;
   assert.equal(booked, 2);
   assert.equal(await spotsOf(ev.last), 1);
   const loser = results.find((result) => result.status === 409);

@@ -172,8 +172,8 @@ export class CartStore {
   }
 
   /**
-   * Finaliza la compra: el servidor crea el pedido, sus líneas, el pago (simulado) y las reservas, y vacía el
-   * carrito. La Idempotency-Key se conserva hasta que termina bien: un reintento nunca crea dos pedidos.
+   * Finaliza la compra: el servidor crea el pedido pendiente, sus líneas, el pago (pendiente, con Stripe) y las
+   * reservas que retienen las plazas, y vacía el carrito. El cobro se hace después en la página de pago. La Idempotency-Key se conserva hasta que termina bien: un reintento nunca crea dos pedidos.
    * Devuelve el pedido o null si falló (el interceptor ya muestra el motivo).
    */
   async checkout(): Promise<Order | null> {

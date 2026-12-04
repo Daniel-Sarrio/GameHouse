@@ -35,7 +35,7 @@ import { OrderCard } from '../../components/order-card/order-card';
       } @else {
         <ul class="m-0 flex max-w-3xl list-none flex-col gap-4 p-0">
           @for (order of result()!.items; track order.id) {
-            <li><app-order-card [order]="order" [highlighted]="order.id === +(pedido() ?? 0)" /></li>
+            <li><app-order-card [order]="order" [payable]="true" [highlighted]="order.id === +(pedido() ?? 0)" /></li>
           }
         </ul>
         @if (result()!.pagination.totalPages > 1) {

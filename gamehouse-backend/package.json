@@ -18,7 +18,8 @@
     "migrate:likes": "node migrate-likes.js",
     "migrate:insights": "node migrate-insights.js",
     "migrate:cart": "node migrate-cart.js",
-    "migrate:checkout": "node migrate-checkout.js"
+    "migrate:checkout": "node migrate-checkout.js",
+    "migrate:payments": "node migrate-payments.js"
   },
   "dependencies": {
     "argon2": "^0.45.1",
@@ -33,6 +34,7 @@
     "morgan": "^1.12.1",
     "pg": "^8.13.1",
     "slugify": "^1.6.9",
+    "stripe": "^23.2.0",
     "zod": "^4.6.5"
   },
   "devDependencies": {
