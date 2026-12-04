@@ -225,7 +225,7 @@ Las plazas libres son `capacity` menos las plazas de `bookings` `pending` y `con
 El pago va separado del checkout, en `/api/payments` (`payments.routes` → `payments.ctrl` → `payments.service` → `payments.repo`). Stripe solo cobra: el estado del pedido lo decide siempre el backend, después de consultar el PaymentIntent a Stripe con la clave secreta. El navegador nunca envía importes ni estados.
 
 1. `POST /api/checkout`: pedido `pending` con las plazas retenidas 15 minutos.
-2. `POST /api/payments/:orderId/intent`: crea el PaymentIntent del pedido (importe = `orders.amount` en céntimos, `eur`, solo tarjeta) o reutiliza el que ya tiene, y devuelve `{ status: 'requires_payment', clientSecret, publishableKey, amount, currency, expiresAt }`. Si Stripe ya lo había cobrado, confirma el pedido y devuelve `{ status: 'paid', order }`.
+2. `POST /api/payments/:orderId/intent`: crea el PaymentIntent del pedido (importe = `orders.amount` en céntimos, `eur`, con los métodos de pago activados en el dashboard de Stripe que no redirigen fuera de la página) o reutiliza el que ya tiene, y devuelve `{ status: 'requires_payment', clientSecret, publishableKey, amount, currency, expiresAt }`. Si Stripe ya lo había cobrado, confirma el pedido y devuelve `{ status: 'paid', order }`.
 3. El navegador paga con Stripe.js (`stripe.confirmPayment`, con 3D Secure si el banco lo pide).
 4. `POST /api/payments/:orderId/confirm`: consulta el PaymentIntent y, solo si está `succeeded` con el importe completo, pasa en una transacción las reservas a `confirmed`, el pago a `completed` y el pedido a `paid`. Devuelve el pedido.
 

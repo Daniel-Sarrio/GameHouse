@@ -165,8 +165,10 @@ const createIntent = async (user, orderId) => {
       intent = await getStripe().paymentIntents.create({
         amount: toCents(order.amount),
         currency: order.currency.trim().toLowerCase(),
-        // Solo tarjeta: el resultado es inmediato (sin métodos que tardan días en confirmarse).
-        payment_method_types: ['card'],
+        // Los métodos activados en el dashboard de Stripe, salvo los que sacan al usuario de la página.
+        // (La API actual ya no admite payment_method_types.) Un pago que tarda en confirmarse queda
+        // 'processing' y el pedido sigue pendiente hasta que Stripe lo resuelva.
+        automatic_payment_methods: { enabled: true, allow_redirects: 'never' },
         description: `GameHouse · pedido #${order.id}`,
         metadata: { order_id: String(order.id), user_id: order.user_id, payment_id: String(order.payment_id) },
       }, { idempotencyKey: `gamehouse-payment-${order.idempotency_key}` });
