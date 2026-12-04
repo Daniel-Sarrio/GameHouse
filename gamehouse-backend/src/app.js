@@ -21,6 +21,7 @@ const likesRoutes = require('./routes/likes.routes');
 const reviewsRoutes = require('./routes/reviews.routes');
 const cartRoutes = require('./routes/cart.routes');
 const orderRoutes = require('./routes/orders.routes');
+const paymentRoutes = require('./routes/payments.routes');
 const { authenticate } = require('./middleware/authentication');
 const { adminWrites, authorizeRoles } = require('./middleware/authorization');
 const AppError = require('./services/utils/app-error');
@@ -82,6 +83,8 @@ app.use('/api/cart', cartRoutes);
 app.use('/api/checkout', orderRoutes.checkout);
 app.use('/api/orders', orderRoutes.orders);
 app.use('/api/sales', orderRoutes.sales);
+// Pagos con Stripe: PaymentIntent y confirmación de los pedidos pendientes del checkout.
+app.use('/api/payments', paymentRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
