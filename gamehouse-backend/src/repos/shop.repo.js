@@ -10,10 +10,11 @@ const VISIBLE_CATEGORY = 'ec.deleted_at IS NULL AND c.deleted_at IS NULL AND c.i
 // start_datetime es TIMESTAMP sin zona: se compara con LOCALTIMESTAMP.
 const BOOKABLE_DEPARTURE = `ev.deleted_at IS NULL AND ev.is_active AND ev.status = 'scheduled'
   AND ev.start_datetime >= LOCALTIMESTAMP AND l.deleted_at IS NULL`;
-// Plazas libres de una departure (alias ev): capacidad menos las plazas de reservas confirmadas.
-// Única definición, compartida por la tienda, el carrito y el checkout.
+// Plazas libres de una departure (alias ev): capacidad menos las plazas de reservas confirmadas y de las
+// pendientes de pago (retenidas hasta que se paga o caduca el pedido). Así nadie paga una plaza que ya no
+// existe. Única definición, compartida por la tienda, el carrito y el checkout.
 const AVAILABLE_SPOTS = `GREATEST(ev.capacity - COALESCE((SELECT sum(b.quantity) FROM bookings b
-  WHERE b.event_id = ev.id AND b.status = 'confirmed'), 0), 0)::int`;
+  WHERE b.event_id = ev.id AND b.status IN ('pending', 'confirmed')), 0), 0)::int`;
 
 // Lista blanca: el cliente elige una clave, nunca un fragmento SQL.
 const ORDER_BY = {
