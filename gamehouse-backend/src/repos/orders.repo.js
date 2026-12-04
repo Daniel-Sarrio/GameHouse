@@ -26,8 +26,11 @@ const lockDepartures = async (client, eventIds) => {
   )).rows;
 };
 
-const insertOrder = async (client, { userId, amount }) => (await client.query(
-  "INSERT INTO orders (user_id, amount, status) VALUES ($1, $2, 'pending') RETURNING id", [userId, amount],
+/** Pedido pendiente de pago: sus plazas quedan retenidas durante holdMinutes. */
+const insertOrder = async (client, { userId, amount, holdMinutes }) => (await client.query(
+  `INSERT INTO orders (user_id, amount, status, expires_at)
+    VALUES ($1, $2, 'pending', CURRENT_TIMESTAMP + make_interval(mins => $3)) RETURNING id`,
+  [userId, amount, holdMinutes],
 )).rows[0].id;
 
 const insertOrderItem = async (client, { orderId, eventId, unitPrice, quantity, subtotal }) => (await client.query(
@@ -35,14 +38,14 @@ const insertOrderItem = async (client, { orderId, eventId, unitPrice, quantity, 
   [orderId, eventId, unitPrice, quantity, subtotal],
 )).rows[0].id;
 
-const insertPayment = (client, { orderId, amount, status }) => client.query(
-  'INSERT INTO payments (order_id, amount, status) VALUES ($1, $2, $3)', [orderId, amount, status],
+const insertPayment = (client, { orderId, amount, status, provider }) => client.query(
+  'INSERT INTO payments (order_id, amount, status, provider) VALUES ($1, $2, $3, $4)', [orderId, amount, status, provider],
 );
 
-const insertBooking = (client, { orderId, orderItemId, userId, eventId, quantity, amount, code }) => client.query(
-  `INSERT INTO bookings (order_id, order_item_id, user_id, event_id, quantity, amount, code)
-    VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-  [orderId, orderItemId, userId, eventId, quantity, amount, code],
+const insertBooking = (client, { orderId, orderItemId, userId, eventId, quantity, amount, code, status }) => client.query(
+  `INSERT INTO bookings (order_id, order_item_id, user_id, event_id, quantity, amount, code, status)
+    VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+  [orderId, orderItemId, userId, eventId, quantity, amount, code, status],
 );
 
 const setOrderStatus = (client, orderId, status) => client.query(
@@ -51,7 +54,7 @@ const setOrderStatus = (client, orderId, status) => client.query(
 
 // Pedido completo con sus 4 tablas: líneas, pago y reservas (con los datos de cada experiencia y fecha).
 const ORDER_SELECT = `
-  SELECT o.id, o.amount, o.currency, o.status, o.created_at, u.email AS user_email,
+  SELECT o.id, o.amount, o.currency, o.status, o.expires_at, o.created_at, u.email AS user_email,
     NULLIF(concat_ws(' ', p.first_name, p.last_name), '') AS user_name,
     (SELECT json_agg(json_build_object(
         'id', oi.id, 'quantity', oi.quantity, 'unitPrice', oi.unit_price, 'subtotal', oi.subtotal,
@@ -77,6 +80,8 @@ const toOrder = (row) => ({
   amount: Number(row.amount),
   currency: row.currency,
   status: row.status,
+  // Solo mientras espera el pago: hasta cuándo se retienen sus plazas.
+  expiresAt: row.status === 'pending' ? row.expires_at : null,
   createdAt: row.created_at,
   user: { email: row.user_email, name: row.user_name },
   items: (row.items ?? []).map((item) => ({ ...item, unitPrice: Number(item.unitPrice), subtotal: Number(item.subtotal) })),
