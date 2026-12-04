@@ -5,7 +5,7 @@ import { priceText } from '../../../../core/utils/shop.utils';
 
 /**
  * Resumen del carrito. El total viene recalculado del servidor con el precio vigente de cada fecha.
- * "Finalizar compra" lanza el checkout (pago simulado hasta que se integre la pasarela real).
+ * "Finalizar compra" lanza el checkout: reserva las plazas y lleva a la página de pago con Stripe.
  */
 @Component({
   selector: 'app-cart-summary',
@@ -28,7 +28,7 @@ import { priceText } from '../../../../core/utils/shop.utils';
         (click)="checkout.emit()">
         <svg lucideLock [size]="16" aria-hidden="true"></svg> {{ busy() ? 'Procesando…' : 'Finalizar compra' }}
       </button>
-      <p class="m-0 text-center text-xs text-slate-500">Pago simulado: no se realiza ningún cargo real. Recibirás tus entradas en «Mis compras».</p>
+      <p class="m-0 text-center text-xs text-slate-500">Reservamos tus plazas 15 minutos mientras pagas con tarjeta (Stripe). Recibirás tus entradas en «Mis compras».</p>
     </aside>
   `,
   styles: [`

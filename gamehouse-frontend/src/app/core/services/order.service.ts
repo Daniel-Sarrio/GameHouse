@@ -8,9 +8,17 @@ import { ApiService } from './api.service';
 export class OrderService {
   private readonly api = inject(ApiService);
 
-  /** Convierte el carrito en un pedido. Repetirlo con la misma clave devuelve el mismo pedido. */
+  /**
+   * Convierte el carrito en un pedido pendiente de pago (sus plazas quedan retenidas unos minutos).
+   * Repetirlo con la misma clave devuelve el mismo pedido. El cobro lo hace PaymentService.
+   */
   async checkout(idempotencyKey: string): Promise<Order> {
     return (await this.api.post<RespuestaApi<Order>>('checkout', {}, { headers: { 'Idempotency-Key': idempotencyKey } })).data;
+  }
+
+  /** Un pedido del usuario (o cualquiera, si es ADMIN). */
+  async one(id: number): Promise<Order> {
+    return (await this.api.get<RespuestaApi<Order>>(`orders/${id}`)).data;
   }
 
   async mine(page = 1): Promise<OrderPage> {

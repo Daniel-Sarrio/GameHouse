@@ -34,6 +34,7 @@ import { dateText, priceText, timeRangeText } from '../../../../core/utils/shop.
                 <p class="m-0 mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700">
                   <svg lucideTicket [size]="13" aria-hidden="true"></svg> Entrada {{ booking.code }}
                   @if (booking.status === 'cancelled') { (cancelada) }
+                  @if (booking.status === 'pending') { (pendiente de pago) }
                 </p>
               }
             </div>
@@ -46,7 +47,14 @@ import { dateText, priceText, timeRangeText } from '../../../../core/utils/shop.
         <p class="m-0 border-t border-slate-100 pt-3 text-xs text-slate-500">
           Pago {{ paymentLabel() }} · {{ price(payment.amount) }}
           @if (payment.provider === 'simulated') { · simulado (sin cargo real) }
+          @if (payment.provider === 'stripe') { · tarjeta (Stripe) }
         </p>
+      }
+      @if (payable() && order().status === 'pending') {
+        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          <span>Tus plazas están reservadas hasta las {{ order().expiresAt | date: 'HH:mm' }}.</span>
+          <a [routerLink]="['/pago', order().id]" class="boton boton-primario text-sm">Completar pago</a>
+        </div>
       }
     </article>
   `,
@@ -64,6 +72,8 @@ export class OrderCard {
   /** En la gestión de pedidos se muestra el cliente. */
   readonly showCustomer = input(false);
   readonly highlighted = input(false);
+  /** En Mis compras, un pedido pendiente ofrece completar el pago. */
+  readonly payable = input(false);
 
   readonly statusLabel = computed(() => ORDER_STATUS_LABELS[this.order().status]);
   readonly paymentLabel = computed(() => {

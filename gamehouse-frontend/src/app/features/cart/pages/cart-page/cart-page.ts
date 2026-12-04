@@ -1,6 +1,5 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AlertService } from '../../../../core/services/alert.service';
 import { LucideArrowLeft, LucideShoppingCart } from '@lucide/angular';
 import { NgxSkeletonLoaderComponent } from 'ngx-skeleton-loader';
 import { CartStore } from '../../../../core/stores/cart.store';
@@ -71,7 +70,6 @@ import { CartSummary } from '../../components/cart-summary/cart-summary';
 export class CartPage {
   readonly store = inject(CartStore);
   private readonly router = inject(Router);
-  private readonly alerts = inject(AlertService);
 
   constructor() {
     // Al entrar se recarga: la disponibilidad y los precios pueden haber cambiado desde la última visita.
@@ -79,10 +77,10 @@ export class CartPage {
   }
 
   async checkout(): Promise<void> {
+    // El checkout reserva las plazas y crea el pedido pendiente; el cobro se hace en la página de pago.
     const order = await this.store.checkout();
     if (!order) return;
-    this.alerts.success('¡Compra confirmada!');
-    await this.router.navigate(['/mis-compras'], { queryParams: { pedido: order.id } });
+    await this.router.navigate(['/pago', order.id]);
   }
 
   clear(): void {
