@@ -67,6 +67,7 @@ Para una base vacía, aplica primero `database.sql` con tu cliente PostgreSQL. N
 | Opiniones (ADMIN) | `GET /api/reviews/experiences`, `GET /api/reviews/experiences/:id/comments`, `GET` y `POST /api/reviews/experiences/:id/analysis`, `DELETE /api/reviews/comments/:id` |
 | Carrito (requiere sesión) | `GET /api/cart`, `POST /api/cart/items` (con `Idempotency-Key`), `PATCH /api/cart/items/:itemId`, `DELETE /api/cart/items/:itemId`, `DELETE /api/cart` |
 | Checkout y pedidos (requieren sesión) | `POST /api/checkout` (con `Idempotency-Key`), `GET /api/orders`, `GET /api/orders/:id`; ADMIN: `GET /api/sales`, `GET /api/sales/:id` |
+| Pagos con Stripe (requieren sesión, solo el dueño del pedido) | `POST /api/payments/:orderId/intent`, `POST /api/payments/:orderId/confirm` |
 | Likes (requieren sesión) | `GET /api/likes`, `POST /api/likes/:slug`, `DELETE /api/likes/:slug` |
 | Usuarios (ADMIN) | `GET /api/users`, `GET /api/users/active`, `GET /api/users/deleted`, `GET /api/users/:id`, `POST /api/users`, `PATCH /api/users/:id`, `PATCH /api/users/:id/active`, `PATCH /api/users/:id/softdelete` |
 
@@ -86,9 +87,11 @@ JWT_EXPIRES_IN=1h
 REFRESH_TOKEN_EXPIRES_IN=7d
 CORS_ORIGINS=http://localhost:4200
 TRUST_PROXY=loopback
+STRIPE_SECRET_KEY=sk_test_...
+STRIPE_PUBLISHABLE_KEY=pk_test_...
 ```
 
-Genera `JWT_SECRET` con `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` y guárdalo solo en `.env`, excluido de Git. El servidor rechaza secretos ausentes o demasiado cortos. `JWT_EXPIRES_IN` (access token, por defecto `1h`) y `REFRESH_TOKEN_EXPIRES_IN` (sesión, por defecto `7d`) aceptan duraciones positivas con unidad (`30m`, `1h`, `7d`). `CORS_ORIGINS` es una lista de orígenes exactos separados por comas. Las peticiones sin Origin, como Postman, siguen permitidas. `TRUST_PROXY` indica en qué proxies se confía para `X-Forwarded-For` (por defecto `loopback`, el gateway local), de modo que los límites de intentos usan la IP real del cliente.
+Genera `JWT_SECRET` con `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"` y guárdalo solo en `.env`, excluido de Git. El servidor rechaza secretos ausentes o demasiado cortos. `JWT_EXPIRES_IN` (access token, por defecto `1h`) y `REFRESH_TOKEN_EXPIRES_IN` (sesión, por defecto `7d`) aceptan duraciones positivas con unidad (`30m`, `1h`, `7d`). `CORS_ORIGINS` es una lista de orígenes exactos separados por comas. Las peticiones sin Origin, como Postman, siguen permitidas. `TRUST_PROXY` indica en qué proxies se confía para `X-Forwarded-For` (por defecto `loopback`, el gateway local), de modo que los límites de intentos usan la IP real del cliente. `STRIPE_SECRET_KEY` es la clave **secreta** de Stripe (`sk_test_...`, en Developers → API keys): solo vive en este `.env` y el servidor la rechaza si no empieza por `sk_` o `rk_` (los pagos responden 503). `STRIPE_PUBLISHABLE_KEY` (`pk_test_...`) es pública: el backend se la entrega al navegador junto con cada intento de pago.
 
 ## Autenticación y permisos
 
@@ -200,20 +203,46 @@ Todas las rutas de `/api/cart` pasan por `authenticate`. Cada escritura es una t
 | --- | --- |
 | `orders` | `user_id`, `amount`, `currency`, `status` (`pending`, `paid`, `cancelled`) |
 | `order_items` | `order_id`, `event_id`, `unit_price` (precio en el momento de la compra), `quantity`, `subtotal` |
-| `payments` | `order_id`, `amount`, `provider` (`simulated` por ahora), `status` |
-| `bookings` | `order_id`, `order_item_id`, `user_id`, `event_id`, `quantity`, `amount`, `code` (entrada `GH-XXXXXXXX`), `status` |
+| `payments` | `order_id` (único), `amount`, `provider` (`stripe`; `simulated` en pedidos anteriores), `status` (`pending`, `completed`, `failed`, `refunded`), `stripe_payment_intent_id` (único), `idempotency_key` |
+| `bookings` | `order_id`, `order_item_id`, `user_id`, `event_id`, `quantity`, `amount`, `code` (entrada `GH-XXXXXXXX`), `status` (`pending`, `confirmed`, `cancelled`) |
+
+`orders.expires_at` guarda hasta cuándo se retienen las plazas de un pedido pendiente. Las columnas de Stripe y el estado `pending` de las reservas los añade `migrations/014_stripe_payments.sql` (`npm run migrate:payments`, incluida en `npm run migrate`; repetible).
 
 `POST /api/checkout` (sesión + `Idempotency-Key`) hace todo en una transacción:
 
 1. `BEGIN` y reclamar la clave: repetir el checkout devuelve el mismo pedido.
 2. `SELECT ... FOR UPDATE` del carrito y de sus líneas.
 3. `SELECT ... FOR UPDATE` de las departures, en orden de id para evitar bloqueos cruzados. Después, una consulta nueva comprueba estado, precio y plazas libres.
-4. Insertar `orders` (`pending`), las `order_items`, el `payment` (`completed`, simulado) y una `booking` por línea, y marcar el pedido como `paid`.
+4. Insertar `orders` (`pending`, con `expires_at` a 15 minutos), las `order_items`, el `payment` (`pending`, `stripe`) y una `booking` `pending` por línea. El checkout no cobra: el pedido queda pendiente de pago y sus plazas retenidas.
 5. Vaciar el carrito y `COMMIT`.
 
 Si una fecha ya no está disponible o no quedan plazas, se hace `ROLLBACK` (409 con el detalle por línea): no se crea nada y el carrito se conserva. Dos compras simultáneas por las últimas plazas nunca superan el aforo.
 
-Las plazas libres son `capacity` menos las plazas de `bookings` confirmadas (`AVAILABLE_SPOTS` en `src/repos/shop.repo.js`), y lo usan la tienda, el carrito y el checkout. `GET /api/orders` devuelve los pedidos del usuario ("Mis compras") con líneas, pago y reservas. `GET /api/sales` (ADMIN) devuelve todos los pedidos, con filtro `status` y la facturación de los pagados (`revenue`). Los pedidos no se borran en cascada con el usuario: son historial de ventas.
+Las plazas libres son `capacity` menos las plazas de `bookings` `pending` y `confirmed` (`AVAILABLE_SPOTS` en `src/repos/shop.repo.js`), y lo usan la tienda, el carrito y el checkout. `GET /api/orders` devuelve los pedidos del usuario ("Mis compras") con líneas, pago y reservas. `GET /api/sales` (ADMIN) devuelve todos los pedidos, con filtro `status` y la facturación de los pagados (`revenue`). Los pedidos no se borran en cascada con el usuario: son historial de ventas.
+
+### Pagos con Stripe
+
+El pago va separado del checkout, en `/api/payments` (`payments.routes` → `payments.ctrl` → `payments.service` → `payments.repo`). Stripe solo cobra: el estado del pedido lo decide siempre el backend, después de consultar el PaymentIntent a Stripe con la clave secreta. El navegador nunca envía importes ni estados.
+
+1. `POST /api/checkout`: pedido `pending` con las plazas retenidas 15 minutos.
+2. `POST /api/payments/:orderId/intent`: crea el PaymentIntent del pedido (importe = `orders.amount` en céntimos, `eur`, solo tarjeta) o reutiliza el que ya tiene, y devuelve `{ status: 'requires_payment', clientSecret, publishableKey, amount, currency, expiresAt }`. Si Stripe ya lo había cobrado, confirma el pedido y devuelve `{ status: 'paid', order }`.
+3. El navegador paga con Stripe.js (`stripe.confirmPayment`, con 3D Secure si el banco lo pide).
+4. `POST /api/payments/:orderId/confirm`: consulta el PaymentIntent y, solo si está `succeeded` con el importe completo, pasa en una transacción las reservas a `confirmed`, el pago a `completed` y el pedido a `paid`. Devuelve el pedido.
+
+**Garantías.**
+
+- *Un solo PaymentIntent por pedido.* Se crea con la `idempotency_key` del pago (fijada al hacer el checkout) y se guarda en `payments.stripe_payment_intent_id` (índice único). Si se pierde la respuesta de Stripe, el reintento recibe el mismo PaymentIntent.
+- *Serialización por pedido.* Toda operación de pago abre una transacción y bloquea el pedido y su pago con `SELECT ... FOR UPDATE` antes de llamar a Stripe. Un doble clic, un reintento o el barrido esperan su turno (hasta 25 s; después, 409) y ven el resultado del anterior.
+- *Idempotencia.* Confirmar un pedido ya pagado devuelve el mismo pedido con `Idempotent-Replayed: true`, sin tocar nada.
+- *Sin estados a medias.* Reservas, pago y pedido cambian juntos con el mismo `COMMIT`, o ninguno (`ROLLBACK`). Si Stripe no responde (502), no cambia nada y se puede reintentar.
+- *Sin doble reserva ni overbooking.* Las reservas `pending` ocupan aforo: quien está pagando nunca pierde su plaza.
+- *Validación del PaymentIntent.* Importe, moneda y `metadata.order_id` deben coincidir con el pedido. Si no, 409 y el pedido no cambia.
+
+**Caducidad.** Al arrancar y cada minuto, el servidor resuelve los pedidos pendientes cuyo `expires_at` ya pasó (`startExpirySweeper` en `src/server.js`). Si tienen PaymentIntent, primero lo cancela en Stripe. Solo cuando Stripe lo da por cancelado (es decir, ya no se puede cobrar) pasa el pedido a `cancelled`, el pago a `failed` y las reservas a `cancelled`, liberando las plazas. Si el pago se completó, incluso en el último segundo, confirma el pedido en lugar de cancelarlo. Un pago aún `processing` se deja pendiente hasta que Stripe lo resuelva. `intent` y `confirm` sobre un pedido caducado lo resuelven al momento, sin esperar al barrido.
+
+**Webhooks.** No son necesarios para la consistencia (el barrido cubre el caso de quien paga y cierra la pestaña), pero se pueden añadir sin tocar esta lógica: un handler de `payment_intent.succeeded` solo tendría que llamar a la misma confirmación por `metadata.order_id`.
+
+**Probar en local.** Con claves de prueba, usa la tarjeta `4242 4242 4242 4242` (fecha futura, cualquier CVC). `4000 0025 0000 3155` pide 3D Secure y `4000 0000 0000 9995` es rechazada.
 
 ### Likes
 
@@ -244,4 +273,4 @@ Login actualiza lastLoginAt. Usuarios desactivados o eliminados reciben 401 al i
 
 ## Pruebas de integración
 
-`npm test` ejecuta pruebas HTTP y PostgreSQL con el runner de Node.js. Requiere acceso a la base configurada y permiso para crear esquemas. Usa esquemas aleatorios `auth_test_*` que elimina al terminar; no modifica las tablas de la aplicación. Comprueba registro, duplicados, rol, login, JWT, RBAC, ABAC, rollback, migración de datos antiguos, cascada, validación, CORS, límites de intentos y rutas existentes. Los ejemplos de peticiones están en `POSTMAN.md`.
+`npm test` ejecuta pruebas HTTP y PostgreSQL con el runner de Node.js. Requiere acceso a la base configurada y permiso para crear esquemas. Usa esquemas aleatorios (`auth_test_*`, `checkout_test_*`, `payments_test_*`…) que elimina al terminar; no modifica las tablas de la aplicación. Comprueba registro, duplicados, rol, login, JWT, RBAC, ABAC, rollback, migración de datos antiguos, cascada, validación, CORS, límites de intentos y rutas existentes. `test/payments.test.js` usa un Stripe simulado (nunca llama a Stripe) y cubre doble clic, reintentos, respuestas perdidas, importes que no coinciden, caducidad, pago en el último segundo y confirmación simultánea con el barrido. Los ejemplos de peticiones están en `POSTMAN.md`.
