@@ -11,6 +11,8 @@ export type PaymentIntentResponse =
       currency: string;
       /** Hasta cuándo se retienen las plazas del pedido. */
       expiresAt: string;
+      /** Segundos de reserva que quedan, medidos por el servidor (no depende del reloj del navegador). */
+      expiresIn: number;
     }
   /** El pedido ya estaba cobrado (p. ej. se pagó y se cerró la pestaña): ya está confirmado. */
   | { status: 'paid'; order: Order };

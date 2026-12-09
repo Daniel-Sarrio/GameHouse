@@ -23,7 +23,7 @@ const migratePayments = require('../migrate-payments');
 const { setStripeClient } = require('../src/services/utils/stripe-client');
 const payments = require('../src/services/payments.service');
 const password = 'A-long-test-password-123!';
-let server, base, alice, bob, ev;
+let server, base, alice, bob, ev, makeEvent;
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const stripeError = (type, code) => Object.assign(new Error(`${type} ${code ?? ''}`), { type, code });
@@ -36,7 +36,8 @@ class FakeStripe {
   constructor() {
     this.intents = new Map();
     this.byKey = new Map();
-    this.calls = { create: 0, retrieve: 0, cancel: 0 };
+    this.calls = { create: 0, retrieve: 0, cancel: 0, refund: 0 };
+    this.refunds = new Map();
     this.fail = {};
     this.onCancel = null;
     const self = this;
@@ -77,6 +78,21 @@ class FakeStripe {
         intent.status = 'canceled';
         return structuredClone(intent);
       },
+    };
+    this.refunds.create = async (params, options) => {
+      self.calls.refund += 1;
+      await delay(10);
+      assert.ok(options?.idempotencyKey, 'reembolso sin clave de idempotencia');
+      if (self.fail.refund) throw stripeError('StripeConnectionError');
+      const intent = self.intents.get(params.payment_intent);
+      if (intent?.status !== 'succeeded') throw stripeError('StripeInvalidRequestError', 'charge_not_succeeded');
+      // Como Stripe: la misma clave devuelve el mismo reembolso; nunca se devuelve dos veces.
+      let refund = self.refunds.get(options.idempotencyKey);
+      if (!refund) {
+        refund = { id: `re_${self.refunds.size + 1}`, payment_intent: intent.id, amount: intent.amount_received, status: 'succeeded' };
+        self.refunds.set(options.idempotencyKey, refund);
+      }
+      return structuredClone(refund);
     };
   }
 
@@ -156,6 +172,7 @@ before(async () => {
       RETURNING id`,
     [sku, experience, location, category, price, capacity],
   )).rows[0].id;
+  makeEvent = event;
   ev = { main: await event('main', 15.5, 100), cheap: await event('cheap', 5, 100), last: await event('last', 20, 3) };
   alice = await register('alice@example.invalid');
   bob = await register('bob@example.invalid');
@@ -197,9 +214,12 @@ test('el PaymentIntent usa el total del pedido y es único: doble clic y reinten
   assert.equal(created.amount, 3600);
   assert.equal(created.currency, 'eur');
   assert.equal(created.metadata.order_id, String(pending.id));
-  assert.deepEqual({ ...results[0].data.data, clientSecret: undefined, expiresAt: undefined }, {
-    status: 'requires_payment', clientSecret: undefined, publishableKey: 'pk_test_fake', amount: 36, currency: 'EUR', expiresAt: undefined,
+  assert.deepEqual({ ...results[0].data.data, clientSecret: undefined, expiresAt: undefined, expiresIn: undefined }, {
+    status: 'requires_payment', clientSecret: undefined, publishableKey: 'pk_test_fake', amount: 36, currency: 'EUR', expiresAt: undefined, expiresIn: undefined,
   });
+  // La cuenta atrás sale del reloj del servidor: unos 15 minutos recién hecho el checkout.
+  const { expiresIn } = results[0].data.data;
+  assert.ok(Number.isInteger(expiresIn) && expiresIn > 890 && expiresIn <= 900, String(expiresIn));
   assert.equal((await state(pending.id)).intentId, created.id);
   // Una petición después, también el mismo.
   assert.equal((await intent(alice, pending.id)).data.data.clientSecret, created.client_secret);
@@ -404,6 +424,112 @@ test('pedir el intento de un pedido caducado lo resuelve al momento (no espera a
   assert.equal(late.status, 409);
   assert.equal(stripe.intents.get(intentId).status, 'canceled');
   assert.equal((await state(pending.id)).order, 'cancelled');
+});
+
+const cancelDeparture = (eventId) => pool.query("UPDATE events SET status = 'cancelled' WHERE id = $1", [eventId]);
+
+test('si la fecha se cancela antes de pagar, no se deja pagar: se anula el intento y el pedido, sin cargo', async () => {
+  const departure = await makeEvent('cancelada-antes', 10, 10);
+  const pending = await order(alice, [[departure, 2]]);
+  await intent(alice, pending.id);
+  const { intentId } = await state(pending.id);
+  await cancelDeparture(departure);
+  const blocked = await intent(alice, pending.id);
+  assert.equal(blocked.status, 409);
+  assert.match(blocked.data.message, /No se ha hecho ningún cargo/);
+  assert.equal(stripe.intents.get(intentId).status, 'canceled');
+  assert.deepEqual(await state(pending.id), { order: 'cancelled', payment: 'failed', intentId, bookings: ['cancelled'] });
+  assert.equal(stripe.calls.refund, 0);
+  // Confirmar después tampoco cobra ni cambia nada.
+  assert.equal((await confirm(alice, pending.id)).status, 409);
+  assert.equal((await state(pending.id)).order, 'cancelled');
+});
+
+test('si la fecha se cancela mientras paga y Stripe ya cobró, se reembolsa una sola vez y se anula el pedido', async () => {
+  const departure = await makeEvent('cancelada-pagando', 10, 10);
+  const pending = await order(alice, [[departure, 1]]);
+  await intent(alice, pending.id);
+  const { intentId } = await state(pending.id);
+  stripe.pay(intentId);
+  await cancelDeparture(departure);
+  const results = await Promise.all([1, 2, 3].map(() => confirm(alice, pending.id)));
+  assert.ok(results.every((result) => result.status === 409), JSON.stringify(results.map((r) => r.data)));
+  assert.ok(results.every((result) => /devuelto el importe/.test(result.data.message)));
+  assert.equal(stripe.refunds.size, 1);
+  assert.equal([...stripe.refunds.values()][0].amount, 1000);
+  assert.deepEqual(await state(pending.id), { order: 'cancelled', payment: 'refunded', intentId, bookings: ['cancelled'] });
+  assert.match((await intent(alice, pending.id)).data.message, /devuelto el importe/);
+  assert.equal(stripe.refunds.size, 1);
+});
+
+test('si el reembolso falla, no cambia nada; al reintentar se reembolsa con la misma clave (nunca dos veces)', async () => {
+  const departure = await makeEvent('reembolso-falla', 10, 10);
+  const pending = await order(alice, [[departure, 1]]);
+  await intent(alice, pending.id);
+  const { intentId } = await state(pending.id);
+  stripe.pay(intentId);
+  await cancelDeparture(departure);
+  stripe.fail.refund = true;
+  assert.equal((await confirm(alice, pending.id)).status, 502);
+  assert.deepEqual(await state(pending.id), { order: 'pending', payment: 'pending', intentId, bookings: ['pending'] });
+  stripe.fail.refund = false;
+  assert.match((await confirm(alice, pending.id)).data.message, /devuelto el importe/);
+  assert.equal(stripe.refunds.size, 1);
+  assert.equal((await state(pending.id)).payment, 'refunded');
+});
+
+test('el barrido reembolsa un pago del último segundo si su fecha se canceló', async () => {
+  const departure = await makeEvent('cancelada-barrido', 10, 10);
+  const pending = await order(alice, [[departure, 1]]);
+  await intent(alice, pending.id);
+  const { intentId } = await state(pending.id);
+  stripe.pay(intentId);
+  await cancelDeparture(departure);
+  await expire(pending.id);
+  const summary = await payments.sweepExpired();
+  assert.equal(summary.refunded, 1);
+  assert.equal(summary.paid, 0);
+  assert.deepEqual(await state(pending.id), { order: 'cancelled', payment: 'refunded', intentId, bookings: ['cancelled'] });
+});
+
+test('una fecha oculta (desactivada) sigue pudiéndose pagar: quien tenía plazas retenidas las conserva', async () => {
+  const departure = await makeEvent('oculta', 10, 10);
+  const pending = await order(alice, [[departure, 1]]);
+  await intent(alice, pending.id);
+  const { intentId } = await state(pending.id);
+  await pool.query('UPDATE events SET is_active = FALSE WHERE id = $1', [departure]);
+  stripe.pay(intentId);
+  assert.equal((await confirm(alice, pending.id)).status, 200);
+  assert.equal((await state(pending.id)).order, 'paid');
+});
+
+test('si el intento se cancela fuera de GameHouse (dashboard de Stripe), el pedido se anula y las plazas se liberan al momento', async () => {
+  const departure = await makeEvent('intento-cancelado', 10, 2);
+  const pending = await order(alice, [[departure, 2]]);
+  await intent(alice, pending.id);
+  const { intentId } = await state(pending.id);
+  stripe.intents.get(intentId).status = 'canceled';
+  const result = await intent(alice, pending.id);
+  assert.equal(result.status, 409);
+  assert.match(result.data.message, /se canceló/);
+  assert.deepEqual(await state(pending.id), { order: 'cancelled', payment: 'failed', intentId, bookings: ['cancelled'] });
+  // Las 2 plazas vuelven a estar libres sin esperar a que caduque la reserva.
+  await order(await register('carol@example.invalid'), [[departure, 2]]);
+});
+
+test('el aforo no se puede bajar por debajo de las plazas vendidas o retenidas por un pago en curso', async () => {
+  const events = require('../src/services/events.service');
+  const departure = await makeEvent('aforo', 10, 5);
+  const paidOrder = await order(alice, [[departure, 2]]);
+  await intent(alice, paidOrder.id);
+  stripe.pay((await state(paidOrder.id)).intentId);
+  assert.equal((await confirm(alice, paidOrder.id)).status, 200);
+  await order(await register('dave@example.invalid'), [[departure, 1]]);
+  await assert.rejects(events.updateEvent(departure, { capacity: 2 }), (error) => error.statusCode === 409 && /ya hay 3 plazas/.test(error.message));
+  assert.equal((await events.getEventById(departure)).capacity, 5);
+  assert.equal((await events.updateEvent(departure, { capacity: 3 })).capacity, 3);
+  // Cambiar otros campos sin tocar el aforo sigue funcionando igual.
+  assert.equal(Number((await events.updateEvent(departure, { price: 12 })).price), 12);
 });
 
 test('Mis compras muestra el pedido pendiente con su caducidad y el pagado sin ella', async () => {

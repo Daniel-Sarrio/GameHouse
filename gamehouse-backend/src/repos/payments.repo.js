@@ -11,6 +11,8 @@ const pool = require('../config/database');
 const lockOrder = async (client, orderId, { skipLocked = false } = {}) => (await client.query(
   `SELECT o.id, o.user_id, o.amount, o.currency, o.status, o.expires_at,
       (o.expires_at IS NOT NULL AND o.expires_at <= CURRENT_TIMESTAMP) AS expired,
+      -- Segundos de reserva que quedan según el reloj del servidor (el del navegador puede ir desfasado).
+      GREATEST(0, CEIL(EXTRACT(EPOCH FROM (o.expires_at - clock_timestamp()))))::int AS seconds_left,
       p.id AS payment_id, p.amount AS payment_amount, p.status AS payment_status, p.provider,
       p.stripe_payment_intent_id, p.idempotency_key
     FROM orders o JOIN payments p ON p.order_id = o.id
@@ -45,6 +47,20 @@ const resolveBookings = async (client, orderId, status) => {
   return rows[0];
 };
 
+/**
+ * ¿Siguen en pie todas las fechas del pedido? No, si alguna se borró, dejó de estar programada (cancelada,
+ * completada…) o ya terminó mientras se pagaba. Ocultar una fecha (is_active) no la anula: quien ya tenía
+ * plazas retenidas puede pagarlas.
+ */
+const departuresStillOn = async (client, orderId) => (await client.query(
+  `SELECT NOT EXISTS (
+      SELECT 1 FROM bookings b JOIN events ev ON ev.id = b.event_id
+        WHERE b.order_id = $1 AND (ev.deleted_at IS NOT NULL OR ev.status <> 'scheduled'
+          OR ev.end_datetime IS NULL OR ev.end_datetime <= LOCALTIMESTAMP)
+    ) AS still_on`,
+  [orderId],
+)).rows[0].still_on;
+
 /** Pedidos de Stripe pendientes cuya retención de plazas ya caducó, los más antiguos primero. */
 const findExpiredOrderIds = async (limit) => (await pool.query(
   `SELECT o.id FROM orders o
@@ -53,4 +69,4 @@ const findExpiredOrderIds = async (limit) => (await pool.query(
   [limit],
 )).rows.map((row) => row.id);
 
-module.exports = { lockOrder, setPaymentIntent, resolvePayment, resolveBookings, findExpiredOrderIds };
+module.exports = { lockOrder, setPaymentIntent, resolvePayment, resolveBookings, departuresStillOn, findExpiredOrderIds };

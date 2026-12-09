@@ -10,6 +10,8 @@ import { ThemeStore } from '../../../../core/stores/theme.store';
 import { dateText, priceText } from '../../../../core/utils/shop.utils';
 
 type Phase = 'loading' | 'form' | 'confirming' | 'unconfirmed' | 'expired' | 'error';
+// Respuestas del servidor de un pedido que ya no se puede pagar: caducado, fecha cancelada, intento anulado o reembolsado.
+const CLOSED = /caducad|cancel|anulad|devuelto/i;
 
 // Stripe.js se carga una sola vez por clave publicable.
 const stripeLoaders = new Map<string, Promise<Stripe | null>>();
@@ -47,7 +49,7 @@ const getStripe = (key: string) => {
               <p class="m-0 text-sm text-slate-600">Confirmando tu pago con el banco… No cierres esta página.</p>
             }
             @case ('expired') {
-              <h2 class="m-0 text-lg font-bold">La reserva ha caducado</h2>
+              <h2 class="m-0 text-lg font-bold">Este pedido ya no se puede pagar</h2>
               <p class="m-0 text-sm text-slate-600">{{ message() || 'Las plazas se han liberado y no se ha realizado ningún cargo.' }}</p>
               <a routerLink="/tienda" class="boton boton-primario self-start">Volver a la tienda</a>
             }
@@ -186,12 +188,19 @@ export class PaymentPage {
       if (attempt !== this.attempt) return;
       this.setOrder(order);
       if (order.status === 'paid') return void this.finish(order);
-      if (order.status === 'cancelled') return this.phase.set('expired');
+      if (order.status === 'cancelled') {
+        // Reembolsado: se llegó a cobrar, pero su fecha se canceló mientras se pagaba.
+        if (order.payment?.status === 'refunded') {
+          this.message.set('La fecha de este pedido se canceló mientras pagabas y te hemos devuelto el importe completo.');
+        }
+        return this.phase.set('expired');
+      }
 
       const intent = await this.payments.createIntent(id);
       if (attempt !== this.attempt) return;
       if (intent.status === 'paid') return void this.finish(intent.order);
-      this.expiresAt.set(new Date(intent.expiresAt).getTime());
+      // Se cuenta desde el tiempo que da el servidor: un reloj del navegador desfasado no adelanta ni alarga la reserva.
+      this.expiresAt.set(Date.now() + intent.expiresIn * 1000);
 
       const stripe = await getStripe(intent.publishableKey);
       if (attempt !== this.attempt) return;
@@ -219,7 +228,7 @@ export class PaymentPage {
       if (attempt !== this.attempt) return;
       const message = error instanceof Error ? error.message : 'No se pudo preparar el pago.';
       this.message.set(message);
-      this.phase.set(/caducad|cancelad/i.test(message) ? 'expired' : 'error');
+      this.phase.set(CLOSED.test(message) ? 'expired' : 'error');
     } finally {
       if (attempt === this.attempt) this.busy.set(false);
     }
@@ -280,7 +289,7 @@ export class PaymentPage {
     } catch (error) {
       const message = error instanceof Error ? error.message : 'No se pudo confirmar el pago.';
       this.message.set(message);
-      if (/caducad|cancelad/i.test(message)) this.phase.set('expired');
+      if (CLOSED.test(message)) this.phase.set('expired');
       // Sin cobro todavía (tarjeta rechazada, tiempo agotado antes de pagar…): se vuelve al formulario.
       else if (/no se ha completado/i.test(message) && previous === 'form' && this.remaining() !== 0) this.phase.set('form');
       else this.phase.set('unconfirmed');

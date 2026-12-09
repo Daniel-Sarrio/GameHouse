@@ -12,6 +12,16 @@ const SWEEP_INTERVAL_MS = 60_000;
 
 const EXPIRED = 'La reserva de este pedido ha caducado y sus plazas se han liberado. Vuelve a añadirlas al carrito.';
 const PROCESSING = 'Stripe todavía está procesando el pago de este pedido. Vuelve a comprobarlo en unos minutos.';
+const UNAVAILABLE = 'La fecha de este pedido se ha cancelado o ya no se celebra. No se ha hecho ningún cargo y el pedido se ha anulado.';
+const REFUNDED = 'La fecha de este pedido se ha cancelado mientras pagabas. Te hemos devuelto el importe completo; puede tardar unos días en aparecer en tu cuenta.';
+const INTENT_CANCELED = 'Este intento de pago se canceló y el pedido se ha anulado. Vuelve a hacer la compra desde el carrito.';
+
+/** Mensaje (409) para un pedido que ya no se puede pagar, según cómo terminó. */
+const settledError = ({ settled, reason }) => new AppError({
+  cancelled: reason ?? EXPIRED, refunded: REFUNDED, pending: PROCESSING,
+}[settled] ?? EXPIRED, 409);
+/** Un pedido ya cerrado: reembolsado (la fecha se canceló tras cobrar) o cancelado (caducó o se anuló). */
+const closedOutcome = (order) => (order.payment_status === 'refunded' ? 'refunded' : 'cancelled');
 
 /**
  * Pagos con Stripe (PaymentIntents) de los pedidos que crea el checkout. Stripe solo cobra; el estado del
@@ -25,8 +35,9 @@ const PROCESSING = 'Stripe todavía está procesando el pago de este pedido. Vue
  *   creación (reintento, caída a mitad) devuelve el mismo PaymentIntent.
  * - pending → paid solo si Stripe dice 'succeeded' y el importe cobrado es el del pedido. Reservas, pago y
  *   pedido cambian juntos (COMMIT) o no cambia ninguno (ROLLBACK).
- * - pending → cancelled solo cuando la reserva caduca y Stripe ha cancelado el PaymentIntent, es decir,
- *   cuando ya es imposible cobrarlo. Si se pagó justo antes, se confirma en lugar de cancelar.
+ * - pending → cancelled solo cuando la reserva caduca (o su fecha se cancela) y Stripe ha cancelado el
+ *   PaymentIntent, es decir, cuando ya es imposible cobrarlo. Si se pagó justo antes, se confirma en lugar de
+ *   cancelar; y si se cobró pero la fecha ya no se celebra, se reembolsa (pago 'refunded').
  * - Las plazas siguen retenidas mientras el pedido esté 'pending': quien paga siempre tiene su plaza.
  */
 
@@ -106,18 +117,43 @@ const markCancelled = async (client, order) => {
   await ordersRepo.setOrderStatus(client, order.id, 'cancelled');
 };
 
+/** Ya cobrado, pero la fecha no se celebra: se devuelve el dinero, se liberan las plazas y se anula el pedido. */
+const markRefunded = async (client, order) => {
+  await repo.resolveBookings(client, order.id, 'cancelled');
+  await repo.resolvePayment(client, order.payment_id, 'refunded');
+  await ordersRepo.setOrderStatus(client, order.id, 'cancelled');
+};
+
 /**
- * Resuelve un pedido pendiente cuya reserva caducó. Si tiene PaymentIntent, primero se cancela en Stripe:
- * solo cuando Stripe lo da por cancelado (ya no se puede cobrar) se cancela el pedido. Si resulta que se
- * pagó (incluso en el último segundo), se confirma. Devuelve 'paid', 'cancelled' o 'pending' (en proceso).
+ * Stripe ya cobró el pedido. Si sus fechas siguen en pie, se confirma. Si alguna se canceló mientras se
+ * pagaba, se reembolsa el cobro completo: nadie paga una plaza que ya no existe. El reembolso usa una clave
+ * de idempotencia: si algo falla después y se repite, Stripe devuelve el mismo reembolso (nunca dos).
+ * Devuelve 'paid' o 'refunded'.
  */
-const settleExpired = async (client, order) => {
+const settleCharged = async (client, order, intent) => {
+  if (await repo.departuresStillOn(client, order.id)) {
+    await markPaid(client, order, intent);
+    return 'paid';
+  }
+  await getStripe().refunds.create(
+    { payment_intent: intent.id, reason: 'requested_by_customer', metadata: { order_id: String(order.id) } },
+    { idempotencyKey: `gamehouse-refund-${order.idempotency_key}` },
+  );
+  console.warn('Charged order refunded: its departure is no longer on.', { orderId: order.id, paymentIntentId: intent.id });
+  await markRefunded(client, order);
+  return 'refunded';
+};
+
+/**
+ * Anula un pedido pendiente que ya no se puede pagar (reserva caducada o fecha cancelada). Si tiene
+ * PaymentIntent, primero se cancela en Stripe: solo cuando Stripe lo da por cancelado (ya no se puede cobrar)
+ * se cancela el pedido. Si resulta que se cobró (incluso en el último segundo), se resuelve con
+ * settleCharged. Devuelve 'paid', 'refunded', 'cancelled' o 'pending' (Stripe aún lo está procesando).
+ */
+const releaseOrder = async (client, order, known = null) => {
   if (order.stripe_payment_intent_id) {
-    let intent = await retrieveIntent(order);
-    if (intent.status === 'succeeded') {
-      await markPaid(client, order, intent);
-      return 'paid';
-    }
+    let intent = known ?? await retrieveIntent(order);
+    if (intent.status === 'succeeded') return settleCharged(client, order, intent);
     if (intent.status === 'processing' || intent.status === 'requires_capture') return 'pending';
     if (intent.status !== 'canceled') {
       try {
@@ -125,10 +161,7 @@ const settleExpired = async (client, order) => {
       } catch (error) {
         // Stripe no deja cancelar un pago que acaba de completarse: se vuelve a consultar.
         intent = await retrieveIntent(order);
-        if (intent.status === 'succeeded') {
-          await markPaid(client, order, intent);
-          return 'paid';
-        }
+        if (intent.status === 'succeeded') return settleCharged(client, order, intent);
         if (intent.status !== 'canceled') throw error;
       }
       if (intent.status !== 'canceled') return 'pending';
@@ -147,20 +180,29 @@ const createIntent = async (user, orderId) => {
   const result = await withLockedOrder(orderId, async (client, order) => {
     assertOwner(order, user);
     if (order.status === 'paid') return { settled: 'paid' };
-    if (order.status !== 'pending') return { settled: 'cancelled' };
-    if (order.expired) return { settled: await settleExpired(client, order) };
+    if (order.status !== 'pending') return { settled: closedOutcome(order) };
     if (order.provider !== 'stripe') throw new AppError('Este pedido no se paga con Stripe.', 409);
     assertAmounts(order);
+    if (order.expired) return { settled: await releaseOrder(client, order) };
+    // La fecha se canceló (o terminó) mientras el usuario estaba en la página de pago: no se le deja pagar.
+    if (!await repo.departuresStillOn(client, order.id)) {
+      const settled = await releaseOrder(client, order);
+      return { settled, reason: UNAVAILABLE };
+    }
 
     let intent;
     if (order.stripe_payment_intent_id) {
       intent = await retrieveIntent(order);
       if (intent.status === 'succeeded') {
         // Ya se cobró (p. ej. se cerró la pestaña antes de confirmar): se confirma ahora.
-        await markPaid(client, order, intent);
-        return { settled: 'paid' };
+        return { settled: await settleCharged(client, order, intent) };
       }
-      if (intent.status === 'canceled') throw new AppError('Este intento de pago se canceló. Vuelve a hacer la compra desde el carrito.', 409);
+      if (intent.status === 'canceled') {
+        // Cancelado fuera de GameHouse (p. ej. desde el dashboard de Stripe): ya no se puede cobrar, así que
+        // se anula el pedido y se liberan sus plazas en ese momento, sin esperar a que caduque.
+        await markCancelled(client, order);
+        return { settled: 'cancelled', reason: INTENT_CANCELED };
+      }
     } else {
       intent = await getStripe().paymentIntents.create({
         amount: toCents(order.amount),
@@ -184,8 +226,7 @@ const createIntent = async (user, orderId) => {
   });
 
   if (result.settled === 'paid') return { status: 'paid', order: await ordersRepo.findById(orderId) };
-  if (result.settled === 'cancelled') throw new AppError(EXPIRED, 409);
-  if (result.settled === 'pending') throw new AppError(PROCESSING, 409);
+  if (result.settled) throw settledError(result);
   return {
     status: 'requires_payment',
     clientSecret: result.intent.client_secret,
@@ -193,6 +234,8 @@ const createIntent = async (user, orderId) => {
     amount: Number(result.order.amount),
     currency: result.order.currency.trim(),
     expiresAt: result.order.expires_at,
+    // La cuenta atrás del navegador parte de aquí y no de su reloj, que puede ir adelantado o atrasado.
+    expiresIn: result.order.seconds_left,
   };
 };
 
@@ -203,26 +246,29 @@ const createIntent = async (user, orderId) => {
 const confirm = async (user, orderId) => {
   const result = await withLockedOrder(orderId, async (client, order) => {
     assertOwner(order, user);
-    if (order.status === 'paid') return { outcome: 'paid', replayed: true };
-    if (order.status !== 'pending') return { outcome: 'cancelled' };
+    if (order.status === 'paid') return { settled: 'paid', replayed: true };
+    if (order.status !== 'pending') return { settled: closedOutcome(order) };
+    const stillOn = await repo.departuresStillOn(client, order.id);
+    const reason = stillOn ? undefined : UNAVAILABLE;
     if (!order.stripe_payment_intent_id) {
-      if (order.expired) return { outcome: await settleExpired(client, order) };
+      if (order.expired || !stillOn) return { settled: await releaseOrder(client, order), reason };
       throw new AppError('Todavía no has iniciado el pago de este pedido.', 409);
     }
     assertAmounts(order);
     const intent = await retrieveIntent(order);
-    if (intent.status === 'succeeded') {
-      await markPaid(client, order, intent);
-      return { outcome: 'paid', replayed: false };
+    // Cobrado: se confirma o, si la fecha se canceló mientras se pagaba, se reembolsa.
+    if (intent.status === 'succeeded') return { settled: await settleCharged(client, order, intent), replayed: false };
+    if (intent.status === 'canceled') {
+      await markCancelled(client, order);
+      return { settled: 'cancelled', reason: INTENT_CANCELED };
     }
-    if (order.expired) return { outcome: await settleExpired(client, order) };
-    return { outcome: 'unpaid', intentStatus: intent.status };
+    if (order.expired || !stillOn) return { settled: await releaseOrder(client, order, intent), reason };
+    return { settled: null, intentStatus: intent.status };
   });
 
-  if (result.outcome === 'paid') return { order: await ordersRepo.findById(orderId), replayed: result.replayed ?? false };
-  if (result.outcome === 'cancelled') throw new AppError(EXPIRED, 409);
-  if (result.outcome === 'pending' || result.intentStatus === 'processing') throw new AppError(PROCESSING, 409);
-  if (result.intentStatus === 'canceled') throw new AppError('Este intento de pago se canceló. Vuelve a hacer la compra desde el carrito.', 409);
+  if (result.settled === 'paid') return { order: await ordersRepo.findById(orderId), replayed: result.replayed ?? false };
+  if (result.settled) throw settledError(result);
+  if (result.intentStatus === 'processing') throw new AppError(PROCESSING, 409);
   throw new AppError('El pago no se ha completado. Revisa los datos de la tarjeta e inténtalo de nuevo.', 409);
 };
 
@@ -231,12 +277,12 @@ const confirm = async (user, orderId) => {
  * tiene bloqueado (un pago en curso) se salta y se reintenta en la siguiente pasada.
  */
 const sweepExpired = async () => {
-  const summary = { paid: 0, cancelled: 0, pending: 0, skipped: 0, failed: 0 };
+  const summary = { paid: 0, refunded: 0, cancelled: 0, pending: 0, skipped: 0, failed: 0 };
   for (const id of await repo.findExpiredOrderIds(SWEEP_BATCH)) {
     try {
       const outcome = await withLockedOrder(id, (client, order) => {
         if (!order || order.status !== 'pending' || !order.expired) return 'skipped';
-        return settleExpired(client, order);
+        return releaseOrder(client, order);
       }, { skipLocked: true });
       summary[outcome] += 1;
     } catch (error) {
@@ -255,7 +301,7 @@ const startExpirySweeper = (intervalMs = SWEEP_INTERVAL_MS) => {
     running = true;
     try {
       const summary = await sweepExpired();
-      if (summary.paid || summary.cancelled || summary.failed) console.log('Pedidos caducados resueltos:', summary);
+      if (summary.paid || summary.refunded || summary.cancelled || summary.failed) console.log('Pedidos caducados resueltos:', summary);
     } catch (error) {
       console.error('Expired order sweep failed:', { code: error.code, message: error.message });
     } finally { running = false; }
