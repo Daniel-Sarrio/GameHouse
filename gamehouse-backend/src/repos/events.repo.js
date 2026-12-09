@@ -12,7 +12,7 @@ const select = `SELECT ${columns} FROM events ev
   JOIN categories c ON c.id = ev.category_id`;
 const toEvent = (row) => row ? new Event(row) : null;
 const findAll = async () => (await pool.query(`${select} WHERE ev.deleted_at IS NULL ORDER BY ev.id DESC`)).rows.map(toEvent);
-const findById = async (id) => toEvent((await pool.query(`${select} WHERE ev.id = $1 AND ev.deleted_at IS NULL`, [id])).rows[0]);
+const findById = async (id, db = pool) => toEvent((await db.query(`${select} WHERE ev.id = $1 AND ev.deleted_at IS NULL`, [id])).rows[0]);
 const findBySku = async (sku) => toEvent((await pool.query(`${select} WHERE ev.sku = $1 AND ev.deleted_at IS NULL`, [sku])).rows[0]);
 const skuExists = async (sku, excludeId = null) => (await pool.query(
   'SELECT 1 FROM events WHERE sku = $1 AND ($2::int IS NULL OR id <> $2) LIMIT 1', [sku, excludeId],
@@ -35,19 +35,31 @@ const create = async (data) => {
     data.endDatetime, data.price, data.capacity, data.status, data.imageUrl, data.sku, data.isActive ?? true]);
   return findById(result.rows[0].id);
 };
-const update = async (id, data) => {
+// db: el cliente de una transacción abierta (por defecto, el pool).
+const update = async (id, data, db = pool) => {
   const columns = { experienceId:'experience_id', locationId:'location_id', categoryId:'category_id',
     startDatetime:'start_datetime', endDatetime:'end_datetime', price:'price', capacity:'capacity',
     status:'status', imageUrl:'image_url', sku:'sku', isActive:'is_active' };
   const entries = Object.entries(data).filter(([key]) => columns[key]);
   const assignments = entries.map(([key], index) => `${columns[key]} = $${index+1}`);
-  const result = await pool.query(`UPDATE events SET ${assignments.join(', ')}, updated_at = CURRENT_TIMESTAMP
+  const result = await db.query(`UPDATE events SET ${assignments.join(', ')}, updated_at = CURRENT_TIMESTAMP
     WHERE id = $${entries.length+1} AND deleted_at IS NULL RETURNING id`, [...entries.map(([, value]) => value), id]);
-  return result.rowCount ? findById(id) : null;
+  return result.rowCount ? findById(id, db) : null;
+};
+/**
+ * Plazas ocupadas de una fecha: vendidas y retenidas por pedidos pendientes de pago. Bloquea antes la fecha
+ * (FOR UPDATE, como el checkout): mientras dure la transacción nadie puede reservar plazas de ella.
+ */
+const lockTakenSpots = async (client, id) => {
+  await client.query('SELECT id FROM events WHERE id = $1 FOR UPDATE', [id]);
+  return (await client.query(
+    `SELECT COALESCE(sum(quantity), 0)::int AS taken FROM bookings
+      WHERE event_id = $1 AND status IN ('pending', 'confirmed')`, [id],
+  )).rows[0].taken;
 };
 const softDelete = async (id) => {
   const result = await pool.query(`UPDATE events SET deleted_at = CURRENT_TIMESTAMP,
     is_active = FALSE, updated_at = CURRENT_TIMESTAMP WHERE id = $1 AND deleted_at IS NULL RETURNING id`, [id]);
   return result.rowCount ? toEvent((await pool.query(`${select} WHERE ev.id = $1`, [id])).rows[0]) : null;
 };
-module.exports = { findAll, findById, findBySku, skuExists, getFormOptions, create, update, softDelete };
+module.exports = { findAll, findById, findBySku, skuExists, getFormOptions, create, update, lockTakenSpots, softDelete };

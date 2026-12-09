@@ -1,3 +1,4 @@
+const pool = require('../config/database');
 const validateData = require('./utils/validate-data');
 const { createEventSchema, updateEventSchema } = require('../middleware/event-validation');
 const repo = require('../repos/events.repo');
@@ -79,9 +80,30 @@ const updateEvent = async (id, data) => {
   if (data.experienceId && data.experienceId !== current.experienceId) {
     changes.sku = await buildUniqueSku(experience.name, id);
   }
-  const event = await save(() => repo.update(id, changes));
+  const event = await save(() => (changes.capacity === undefined ? repo.update(id, changes) : updateWithCapacity(id, changes)));
   if (!event) throw new AppError('Evento no encontrado.', 404);
   return event;
+};
+/**
+ * Cambiar el aforo nunca puede dejarlo por debajo de las plazas ya vendidas o retenidas por un pago en curso:
+ * quien está pagando (o ya pagó) se quedaría sin plaza. La comprobación y el cambio van en una transacción con
+ * la fecha bloqueada, así que un checkout simultáneo no puede colarse entre ambos.
+ */
+const updateWithCapacity = async (id, changes) => {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const taken = await repo.lockTakenSpots(client, id);
+    if (changes.capacity < taken) {
+      throw new AppError(`No puedes bajar el aforo a ${changes.capacity}: ya hay ${taken} plazas vendidas o reservadas por pagos en curso.`, 409);
+    }
+    const event = await repo.update(id, changes, client);
+    await client.query('COMMIT');
+    return event;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally { client.release(); }
 };
 const deleteEvent = async (id) => {
   const event = await repo.softDelete(id);
