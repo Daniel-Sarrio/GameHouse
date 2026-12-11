@@ -248,12 +248,18 @@ export class PaymentPage {
         this.message.set(invalid.message ?? 'Revisa los datos de la tarjeta.');
         return;
       }
-      const { error, paymentIntent } = await this.stripe.confirmPayment({
-        elements: this.elements,
-        // Solo se sale de la página si el banco exige una redirección; se vuelve aquí y start() lo retoma.
-        redirect: 'if_required',
-        confirmParams: { return_url: `${window.location.origin}/pago/${this.orderId()}` },
-      });
+      // Algunos métodos (p. ej. Link) cobran sin que confirmPayment devuelva nunca su resultado a la página.
+      // Por eso, mientras se espera, se consulta también el PaymentIntent: lo primero que diga "cobrado" gana.
+      const watch = { stop: false };
+      const { error, paymentIntent } = await Promise.race([
+        this.stripe.confirmPayment({
+          elements: this.elements,
+          // Solo se sale de la página si el banco exige una redirección; se vuelve aquí y start() lo retoma.
+          redirect: 'if_required',
+          confirmParams: { return_url: `${window.location.origin}/pago/${this.orderId()}` },
+        }),
+        this.waitUntilCharged(watch),
+      ]).finally(() => { watch.stop = true; });
       if (error) {
         // El intento ya no admite pagos (p. ej. la reserva caducó): el servidor dice en qué estado quedó.
         if (error.code === 'payment_intent_unexpected_state') {
@@ -263,11 +269,9 @@ export class PaymentPage {
         this.message.set(error.message ?? 'El pago no se ha podido completar.');
         return;
       }
-      if (paymentIntent?.status === 'succeeded' || paymentIntent?.status === 'processing') {
-        charged = true;
-        return;
-      }
-      this.message.set('El pago no se ha completado. Inténtalo de nuevo.');
+      // Sin error: el servidor consulta Stripe y decide (si no se cobró, vuelve al formulario con el motivo).
+      charged = paymentIntent?.status !== 'requires_payment_method';
+      if (!charged) this.message.set('El pago no se ha completado. Inténtalo de nuevo.');
     } catch {
       this.message.set('No se pudo contactar con la pasarela de pago. Comprueba tu conexión e inténtalo de nuevo.');
     } finally {
@@ -275,6 +279,22 @@ export class PaymentPage {
     }
     // Stripe ya lo cobró (o el intento ya no admite pagos): el servidor comprueba y decide el estado.
     if (charged) await this.checkPayment();
+  }
+
+  /**
+   * Consulta el PaymentIntent cada pocos segundos mientras se paga y se resuelve en cuanto Stripe lo da por
+   * cobrado (o en proceso). Nunca se resuelve si no se cobra: entonces manda el resultado de confirmPayment.
+   */
+  private async waitUntilCharged(watch: { stop: boolean }): Promise<{ error?: undefined; paymentIntent: { status: string } }> {
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, 2500));
+      if (watch.stop || !this.stripe || !this.clientSecret) return new Promise(() => {});
+      try {
+        const { paymentIntent } = await this.stripe.retrievePaymentIntent(this.clientSecret);
+        if (watch.stop) return new Promise(() => {});
+        if (paymentIntent?.status === 'succeeded' || paymentIntent?.status === 'processing') return { paymentIntent };
+      } catch { /* Sin conexión con Stripe: se vuelve a intentar. */ }
+    }
   }
 
   /** Pide al servidor que compruebe el cobro en Stripe. Repetirlo es seguro (idempotente). */
