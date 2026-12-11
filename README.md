@@ -2,9 +2,9 @@
 
 # 🎮 GameHouse
 
-**Book real-world gaming experiences: tournaments, virtual reality, racing simulators and escape rooms.**
+**Reserva experiencias gaming presenciales: torneos, realidad virtual, simuladores de carreras y escape rooms.**
 
-A full-stack marketplace with seat reservation, Stripe payments and an AI assistant that answers questions and reads the reviews for you.
+Un marketplace full stack con reserva de plazas, pagos con Stripe y un asistente de IA que resuelve dudas y analiza las opiniones por ti.
 
 ![Angular](https://img.shields.io/badge/Angular-22-DD0031?style=for-the-badge&logo=angular&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
@@ -13,75 +13,73 @@ A full-stack marketplace with seat reservation, Stripe payments and an AI assist
 ![Express](https://img.shields.io/badge/Express-4-000000?style=for-the-badge&logo=express&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Stripe](https://img.shields.io/badge/Stripe-635BFF?style=for-the-badge&logo=stripe&logoColor=white)
-![OpenRouter](https://img.shields.io/badge/OpenRouter-AI_agent-6467F2?style=for-the-badge)
+![OpenRouter](https://img.shields.io/badge/OpenRouter-Agente_IA-6467F2?style=for-the-badge)
 
-[Overview](#-project-overview) ·
-[Features](#-key-features) ·
-[Architecture](#-system-architecture) ·
-[AI](#-ai-integration) ·
-[Screenshots](#-screenshots) ·
-[Getting started](#-getting-started) ·
-[API](#-api-reference)
+[Descripción](#-descripción-del-proyecto) ·
+[Funcionalidades](#-funcionalidades-principales) ·
+[Arquitectura](#-arquitectura-del-sistema) ·
+[IA](#-integración-con-ia) ·
+[Capturas](#-capturas-de-pantalla) ·
+[Puesta en marcha](#-puesta-en-marcha) ·
+[API](#-referencia-de-la-api)
 
 </div>
 
 ---
 
-## 🧭 Project overview
+## 🧭 Descripción del proyecto
 
-Gaming events are usually announced on social media and booked by direct message: no live seat count, no reliable payment, no easy way to compare dates or read what other players thought.
+Los eventos gaming suelen anunciarse en redes sociales y reservarse por mensaje directo: sin recuento de plazas en tiempo real, sin un pago fiable y sin una forma sencilla de comparar fechas o saber qué opinan otros jugadores.
 
-**GameHouse** puts that flow in one product:
+**GameHouse** reúne todo ese recorrido en un solo producto:
 
-- **Players** browse experiences by category, organizer, venue and price, pick a date, pay online and receive a ticket code.
-- **Administrators** manage the catalog, schedule dates, follow sales and moderate reviews.
-- **An AI agent** answers questions about an experience and turns its reviews into a summary anyone can scan.
+- **Los jugadores** exploran experiencias por categoría, organizador, lugar y precio, eligen fecha, pagan online y reciben un código de entrada.
+- **Los administradores** gestionan el catálogo, programan fechas, siguen las ventas y moderan las opiniones.
+- **Un agente de IA** responde preguntas sobre una experiencia y convierte sus opiniones en un resumen que se lee de un vistazo.
 
-An *experience* is the reusable catalog entry (for example, a VR session). An *event*, or departure, is one concrete date of it, with its own venue, price and capacity.
+Una *experiencia* es la ficha reutilizable del catálogo (por ejemplo, una sesión de realidad virtual). Un *evento* o *departure* es una fecha concreta de esa experiencia, con su propio lugar, precio y aforo.
 
-> The application interface is in Spanish.
+## 🖥️ Vista previa de la aplicación
 
-## 🖥️ Application preview
+![Página de inicio de GameHouse con la portada y el carrusel de categorías](docs/screenshots/home.jpg)
 
-![GameHouse home page with the hero banner and the category carousel](docs/screenshots/home.jpg)
+## ✨ Funcionalidades principales
 
-## ✨ Key features
-
-| Area | What it does |
+| Área | Qué ofrece |
 | --- | --- |
-| 🛍️ **Public shop** | Home carousels by category, organizer and venue; filters, price range slider, name search, sorting and pagination, all kept in the URL |
-| 🎟️ **Booking** | Date picker with live availability, persistent cart (up to 20 seats per date) and a 15-minute seat hold at checkout |
-| 💳 **Payments** | Stripe Payment Element, order confirmation verified server-side, automatic expiry and refunds for cancelled dates |
-| 🧾 **Orders** | Purchase history with one ticket code per order line; sales view with status filter and revenue for administrators |
-| ⭐ **Reviews and likes** | 1–5 star ratings, comments, rating distribution and one like per user and experience |
-| 🤖 **AI** | Per-experience chat assistant, review summaries, aspect ratings and a sentiment balance for moderators |
-| 🔐 **Accounts** | Registration API, cookie sessions with refresh rotation, `USER` / `ADMIN` roles and ownership rules |
-| 🛠️ **Back office** | CRUD for experiences, events, venues, categories, organizers, roles and users, with soft delete |
-| 🌓 **Interface** | Light and dark themes that follow the system preference, skeleton loaders and empty and error states |
+| 🛍️ **Tienda pública** | Carruseles por categoría, organizador y lugar; filtros, barra de rango de precio, búsqueda por nombre, ordenación y paginación, todo reflejado en la URL |
+| 🎟️ **Reservas** | Selector de fechas con disponibilidad en tiempo real, carrito persistente (hasta 20 plazas por fecha) y retención de plazas durante 15 minutos en el checkout |
+| 💳 **Pagos** | Stripe Payment Element, confirmación del pedido verificada en el servidor, caducidad automática y reembolso si se cancela la fecha |
+| 🧾 **Pedidos** | Historial de compras con un código de entrada por línea; vista de ventas con filtro por estado y facturación para administradores |
+| ⭐ **Opiniones y likes** | Valoraciones de 1 a 5 estrellas, comentarios, reparto de puntuaciones y un like por usuario y experiencia |
+| 🤖 **IA** | Asistente de chat por experiencia, resumen de opiniones, valoración por aspectos y balanza de sentimiento para moderadores |
+| 🔐 **Cuentas** | Registro por API, sesiones en cookies con rotación del refresh token, roles `USER` / `ADMIN` y reglas de propiedad |
+| 🛠️ **Panel de administración** | CRUD de experiencias, eventos, lugares, categorías, organizadores, roles y usuarios, con borrado lógico |
+| 🌓 **Interfaz** | Temas claro y oscuro según la preferencia del sistema, esqueletos de carga y estados de vacío y error |
 
-## 🧱 Tech stack
+## 🧱 Stack tecnológico
 
-| Layer | Technologies |
+| Capa | Tecnologías |
 | --- | --- |
-| **Frontend** | Angular 22 (standalone components, Signals, lazy routes, Reactive Forms), TypeScript, Tailwind CSS 4, Lucide icons, Stripe.js, SweetAlert2, ngx-skeleton-loader, ngx-spinner |
-| **Backend** | Node.js, Express 4 (CommonJS), Zod, Stripe SDK, JSON Web Tokens, Argon2id, Helmet, express-rate-limit, Morgan |
-| **Database** | PostgreSQL via `pg`, SQL migrations, triggers, partial and trigram (`pg_trgm`) indexes |
+| **Frontend** | Angular 22 (componentes standalone, Signals, rutas lazy, Reactive Forms), TypeScript, Tailwind CSS 4, iconos Lucide, Stripe.js, SweetAlert2, ngx-skeleton-loader, ngx-spinner |
+| **Backend** | Node.js, Express 4 (CommonJS), Zod, SDK de Stripe, JSON Web Tokens, Argon2id, Helmet, express-rate-limit, Morgan |
+| **Base de datos** | PostgreSQL mediante `pg`, migraciones SQL, triggers, índices parciales y de trigramas (`pg_trgm`) |
 | **Gateway** | Express + `http-proxy-middleware`, TypeScript |
-| **AI agent** | Express + TypeScript, OpenRouter chat completions through native `fetch` |
+| **Agente de IA** | Express + TypeScript, chat completions de OpenRouter con `fetch` nativo |
 
-## 🧩 System architecture
+## 🧩 Arquitectura del sistema
 
-Four independent applications. The browser only talks to the gateway (and to Stripe, for card data).
+Cuatro aplicaciones independientes. El navegador solo habla con el gateway (y con Stripe, para los datos de la tarjeta).
 
 ```mermaid
 flowchart LR
-    user(["Browser"])
+    user(["Navegador"])
 
     subgraph gamehouse["GameHouse"]
-        web["Angular SPA<br/>:4200"]
+        web["SPA Angular<br/>:4200"]
         gw["API Gateway<br/>:4000"]
-        api["REST API<br/>:3000"]
-        agent["AI Agent<br/>:3001"]
+        api["API REST<br/>:3000"]
+        agent["Agente IA<br/>:3001"]
         db[("PostgreSQL")]
     end
 
@@ -90,200 +88,202 @@ flowchart LR
 
     user --> web
     web -- "/api/*" --> gw
-    web -- "card data (Stripe.js)" --> stripe
+    web -- "datos de tarjeta (Stripe.js)" --> stripe
     gw -- "/api/*" --> api
-    gw -- "/api/agent/* (cookies removed)" --> agent
+    gw -- "/api/agent/* (sin cookies)" --> agent
     api --> db
-    api -- "PaymentIntents, refunds" --> stripe
-    api -- "review analysis<br/>X-Internal-Token" --> gw
+    api -- "PaymentIntents y reembolsos" --> stripe
+    api -- "análisis de opiniones<br/>X-Internal-Token" --> gw
     agent --> llm
 ```
 
-| Service | Port | Responsibility |
+| Servicio | Puerto | Responsabilidad |
 | --- | --- | --- |
-| `gamehouse-frontend` | 4200 | Public shop, customer area and admin panel |
-| `gamehouse-gateway` | 4000 | Single entry point, routing by prefix, `/health`, `502` / `504` handling |
-| `gamehouse-backend` | 3000 | Business rules, authentication, data, payments |
-| `gamehouse-agent` | 3001 | Stateless bridge to the language model; no database access |
+| `gamehouse-frontend` | 4200 | Tienda pública, área de cliente y panel de administración |
+| `gamehouse-gateway` | 4000 | Punto de entrada único, enrutado por prefijo, `/health` y errores `502` / `504` |
+| `gamehouse-backend` | 3000 | Reglas de negocio, autenticación, datos y pagos |
+| `gamehouse-agent` | 3001 | Puente sin estado con el modelo de lenguaje; sin acceso a la base de datos |
 
-The backend follows a layered structure: `route → controller → service → repository → PostgreSQL`, with validation middleware at the edge.
+El backend sigue una estructura por capas: `ruta → controlador → servicio → repositorio → PostgreSQL`, con middleware de validación en la entrada.
 
-### Checkout and payment
+### Checkout y pago
 
 ```mermaid
 sequenceDiagram
-    actor U as Player
+    actor U as Jugador
     participant W as Angular
-    participant A as REST API
+    participant A as API REST
     participant S as Stripe
 
-    U->>W: Checkout
+    U->>W: Finalizar compra
     W->>A: POST /api/checkout (Idempotency-Key)
-    A-->>W: Pending order, seats held 15 min
+    A-->>W: Pedido pendiente, plazas retenidas 15 min
     W->>A: POST /api/payments/:orderId/intent
-    A->>S: Create or reuse the PaymentIntent
+    A->>S: Crear o reutilizar el PaymentIntent
     A-->>W: client_secret
-    W->>S: confirmPayment (3D Secure if required)
+    W->>S: confirmPayment (3D Secure si se exige)
     W->>A: POST /api/payments/:orderId/confirm
-    A->>S: Retrieve the PaymentIntent
-    A-->>W: Paid order with ticket codes
+    A->>S: Consultar el PaymentIntent
+    A-->>W: Pedido pagado con códigos de entrada
 ```
 
-The browser never sends amounts or statuses: the API asks Stripe and decides. A background sweeper runs every minute to resolve expired holds, so no webhook is needed for consistency.
+El navegador nunca envía importes ni estados: la API consulta a Stripe y decide. Un proceso en segundo plano revisa cada minuto las reservas caducadas, así que la consistencia no depende de webhooks.
 
-## 🤖 AI integration
+## 🤖 Integración con IA
 
-The agent is a separate service that calls any [OpenRouter](https://openrouter.ai) model, set with `OPENROUTER_MODEL`.
+El agente es un servicio aparte que puede usar cualquier modelo de [OpenRouter](https://openrouter.ai), configurado con `OPENROUTER_MODEL`.
 
-### Experience assistant
+### Asistente de la experiencia
 
-`POST /api/agent/chat` answers questions about **one** experience (dates, prices, seats, venue, organizer). The frontend sends the event context and recent messages; nothing is stored.
+`POST /api/agent/chat` responde preguntas sobre **una** experiencia (fechas, precios, plazas, lugar, organizador). El frontend envía el contexto del evento y los últimos mensajes; no se almacena nada.
 
-### Review insights
+### Análisis de opiniones
 
-With at least three reviews, the shop shows the share of players who recommend the experience, ratings per aspect and a short summary. Administrators also get recurring positives and negatives and a sentiment balance.
+A partir de tres opiniones, la tienda muestra qué porcentaje recomienda la experiencia, la valoración por aspectos y un breve resumen. El administrador ve además los puntos positivos y negativos que más se repiten y una balanza de sentimiento.
 
 ```mermaid
 sequenceDiagram
     participant W as Angular
-    participant A as REST API
+    participant A as API REST
     participant D as PostgreSQL
-    participant G as Agent (via gateway)
+    participant G as Agente (vía gateway)
     participant M as OpenRouter
 
     W->>A: GET .../comments/insights
-    A->>D: Cached analysis and review signature
-    A-->>W: ready, or pending (never waits for the model)
-    A->>G: Ratings and texts only, X-Internal-Token
-    G->>M: Request JSON output
-    M-->>G: Model reply
-    G-->>A: Validated result
-    A->>D: Validate again and cache
-    W->>A: Poll until ready
+    A->>D: Análisis en caché y firma de las opiniones
+    A-->>W: ready o pending (nunca espera al modelo)
+    A->>G: Solo puntuaciones y textos, X-Internal-Token
+    G->>M: Pide respuesta en JSON
+    M-->>G: Respuesta del modelo
+    G-->>A: Resultado validado
+    A->>D: Valida de nuevo y guarda en caché
+    W->>A: Consulta hasta que esté listo
 ```
 
-### Guardrails
+### Medidas de protección
 
-- System prompts are built on the server; event data and comments are passed as delimited data, not instructions.
-- Chat input is trimmed to 500 characters per message, 10 messages and a 10 kB body.
-- Reviews are sent **without** names, ids or emails.
-- Model output is treated as untrusted: aspect keys come from a closed list, ratings are clamped and inconsistent counts are recomputed from star ratings.
-- Results are cached until the set of reviews changes, so the model is not called on every visit.
+- Los system prompts se construyen en el servidor; los datos del evento y los comentarios se pasan como datos delimitados, no como instrucciones.
+- La entrada del chat se limita a 500 caracteres por mensaje, 10 mensajes y un cuerpo de 10 kB.
+- Las opiniones se envían **sin** nombres, identificadores ni correos.
+- La salida del modelo se trata como no fiable: los aspectos salen de una lista cerrada, las puntuaciones se acotan y los recuentos incoherentes se recalculan a partir de las estrellas.
+- Los resultados se guardan en caché hasta que cambian las opiniones, así que no se llama al modelo en cada visita.
 
-## 📸 Screenshots
+## 📸 Capturas de pantalla
 
-All captures come from the running application with demo data and Stripe in test mode.
+Todas las capturas son de la aplicación en funcionamiento, con datos de demostración y Stripe en modo de prueba.
 
-### Shop
+### Tienda
 
-![Shop listing with price slider, filters and experience cards](docs/screenshots/shop-catalog.jpg)
+![Listado de la tienda con barra de precio, filtros y tarjetas de experiencias](docs/screenshots/shop-catalog.jpg)
 
-### Experience page with AI assistant
+### Detalle de la experiencia con asistente IA
 
-![Experience detail with booking panel and the assistant answering a question](docs/screenshots/experience-detail-ai-assistant.jpg)
+![Detalle de una experiencia con el panel de reserva y el asistente respondiendo](docs/screenshots/experience-detail-ai-assistant.jpg)
 
-### AI review insights
+### Análisis de opiniones con IA
 
-![Rating breakdown, aspect ratings and AI generated summary](docs/screenshots/ai-review-insights.jpg)
+![Reparto de estrellas, valoración por aspectos y resumen generado por IA](docs/screenshots/ai-review-insights.jpg)
 
-### Secure checkout
+### Pago seguro
 
-![Stripe payment form with order summary and seat hold countdown](docs/screenshots/stripe-checkout.jpg)
+![Formulario de pago de Stripe con el resumen del pedido y la cuenta atrás de la reserva](docs/screenshots/stripe-checkout.jpg)
 
-### Tickets
+### Entradas
 
-![Paid order with one ticket code per experience](docs/screenshots/my-orders.jpg)
+![Pedido pagado con un código de entrada por experiencia](docs/screenshots/my-orders.jpg)
 
-### Admin: sentiment analysis
+### Administración: análisis de sentimiento
 
-![Admin review panel with sentiment balance, positives and negatives](docs/screenshots/admin-review-sentiment.jpg)
+![Panel de opiniones con la balanza de sentimiento, lo positivo y lo negativo](docs/screenshots/admin-review-sentiment.jpg)
 
-### 📱 Mobile
+### 📱 Versión móvil
 
 <p align="center">
-  <img src="docs/screenshots/mobile-home.jpg" alt="Home page on a phone" width="300">
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/screenshots/mobile-shop.jpg" alt="Shop listing on a phone" width="300">
+  <img src="docs/screenshots/mobile-home.jpg" alt="Página de inicio en un móvil" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/mobile-shop.jpg" alt="Listado de la tienda en un móvil" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/mobile-experience.jpg" alt="Detalle de una experiencia en un móvil" width="260">
 </p>
 
-## 🗄️ Database architecture
+## 🗄️ Arquitectura de la base de datos
 
 ```mermaid
 erDiagram
-    users ||--o| profiles : has
-    users ||--o{ refresh_tokens : "signs in with"
-    users |o--o| hosts : manages
-    hosts ||--o{ experiences : organizes
-    experiences ||--o{ experience_categories : tagged
-    categories ||--o{ experience_categories : groups
-    experiences ||--o{ events : "scheduled as"
-    locations ||--o{ events : hosts
-    categories ||--o{ events : classifies
+    users ||--o| profiles : tiene
+    users ||--o{ refresh_tokens : "inicia sesión con"
+    users |o--o| hosts : gestiona
+    hosts ||--o{ experiences : organiza
+    experiences ||--o{ experience_categories : "se etiqueta"
+    categories ||--o{ experience_categories : agrupa
+    experiences ||--o{ events : "se programa como"
+    locations ||--o{ events : acoge
+    categories ||--o{ events : clasifica
 
-    experiences ||--o{ comments : receives
-    users ||--o{ comments : writes
-    experiences ||--o{ experience_likes : receives
-    users ||--o{ experience_likes : gives
-    experiences ||--o| comment_insights : "summarized in"
+    experiences ||--o{ comments : recibe
+    users ||--o{ comments : escribe
+    experiences ||--o{ experience_likes : recibe
+    users ||--o{ experience_likes : da
+    experiences ||--o| comment_insights : "se resume en"
 
-    users ||--o| carts : owns
-    carts ||--o{ cart_items : contains
-    events ||--o{ cart_items : "added as"
+    users ||--o| carts : posee
+    carts ||--o{ cart_items : contiene
+    events ||--o{ cart_items : "se añade como"
 
-    users ||--o{ orders : places
-    orders ||--|{ order_items : contains
-    orders ||--o| payments : "paid by"
-    order_items ||--o| bookings : reserves
-    events ||--o{ order_items : sold
-    users ||--o{ idempotency_keys : sends
+    users ||--o{ orders : realiza
+    orders ||--|{ order_items : contiene
+    orders ||--o| payments : "se paga con"
+    order_items ||--o| bookings : reserva
+    events ||--o{ order_items : "se vende en"
+    users ||--o{ idempotency_keys : envía
 ```
 
-| Group | Tables | Notes |
+| Grupo | Tablas | Notas |
 | --- | --- | --- |
-| Identity | `users`, `profiles`, `roles`, `refresh_tokens` | UUID keys; only the SHA-256 hash of a refresh token is stored |
-| Catalog | `experiences`, `events`, `categories`, `experience_categories`, `hosts`, `locations`, `images` | `images` is polymorphic (`entity_type`, `entity_id`) |
-| Community | `comments`, `experience_likes`, `comment_insights` | Composite key prevents duplicate likes |
-| Commerce | `carts`, `cart_items`, `orders`, `order_items`, `payments`, `bookings`, `idempotency_keys` | Prices are copied into the order at purchase time |
+| Identidad | `users`, `profiles`, `roles`, `refresh_tokens` | Claves UUID; del refresh token solo se guarda su huella SHA-256 |
+| Catálogo | `experiences`, `events`, `categories`, `experience_categories`, `hosts`, `locations`, `images` | `images` es polimórfica (`entity_type`, `entity_id`) |
+| Comunidad | `comments`, `experience_likes`, `comment_insights` | La clave compuesta impide likes duplicados |
+| Comercio | `carts`, `cart_items`, `orders`, `order_items`, `payments`, `bookings`, `idempotency_keys` | El precio se copia en el pedido en el momento de la compra |
 
-Triggers cascade deactivation (organizer → experience → event) and protect users and roles that are still in use. Available seats are `capacity` minus the seats of `pending` and `confirmed` bookings.
+Los triggers desactivan en cascada (organizador → experiencia → evento) y protegen los usuarios y roles que siguen en uso. Las plazas libres son `capacity` menos las plazas de las reservas `pending` y `confirmed`.
 
-## 📁 Project structure
+## 📁 Estructura del proyecto
 
 ```text
 GameHouse/
-├── gamehouse-frontend/          # Angular application
+├── gamehouse-frontend/          # Aplicación Angular
 │   ├── src/app/
-│   │   ├── auth/                # Session store, guards, interceptor
-│   │   ├── core/                # API services, signal stores, models
-│   │   ├── features/            # shop, cart, payments, orders, reviews, admin CRUD
-│   │   ├── layouts/             # Shop and admin shells
-│   │   └── shared/              # Reusable UI components
+│   │   ├── auth/                # Store de sesión, guards e interceptor
+│   │   ├── core/                # Servicios de API, stores con signals y modelos
+│   │   ├── features/            # Tienda, carrito, pagos, pedidos, opiniones y CRUD
+│   │   ├── layouts/             # Estructura de la tienda y del panel
+│   │   └── shared/              # Componentes de interfaz reutilizables
 │   └── test/
-├── gamehouse-backend/           # REST API
+├── gamehouse-backend/           # API REST
 │   ├── src/
 │   │   ├── routes/  ctrls/  services/  repos/  models/
-│   │   └── middleware/          # Auth, authorization, validation, errors
-│   ├── migrations/              # SQL migrations
-│   ├── test/                    # HTTP + PostgreSQL integration tests
-│   ├── database.sql             # Schema for a new database
-│   └── seed.js                  # Sample catalog
-├── gamehouse-gateway/src/       # Routing table and proxies
-├── gamehouse-agent/src/         # Chat and insights endpoints
+│   │   └── middleware/          # Autenticación, autorización, validación y errores
+│   ├── migrations/              # Migraciones SQL
+│   ├── test/                    # Pruebas de integración HTTP + PostgreSQL
+│   ├── database.sql             # Esquema para una base de datos nueva
+│   └── seed.js                  # Catálogo de ejemplo
+├── gamehouse-gateway/src/       # Tabla de enrutado y proxies
+├── gamehouse-agent/src/         # Endpoints de chat y análisis
 └── docs/screenshots/
 ```
 
-## 🚀 Getting started
+## 🚀 Puesta en marcha
 
-### Prerequisites
+### Requisitos previos
 
-- **Node.js** `^22.22.3`, `^24.15.0` or `>=26` (required by the Angular CLI)
-- **PostgreSQL** 13 or later, with the `pg_trgm` extension available (verified on 18)
-- **Stripe** test keys, for payments
-- **OpenRouter** API key, for the AI features
+- **Node.js** `^22.22.3`, `^24.15.0` o `>=26` (lo exige Angular CLI)
+- **PostgreSQL** 13 o superior, con la extensión `pg_trgm` disponible (verificado en la 18)
+- Claves de prueba de **Stripe**, para los pagos
+- Una API key de **OpenRouter**, para las funciones de IA
 
-Without Stripe or OpenRouter keys the services still start; only those features are unavailable.
+Sin las claves de Stripe u OpenRouter los servicios arrancan igualmente; solo dejan de estar disponibles esas funciones.
 
-### 1. Install
+### 1. Instalación
 
 ```bash
 git clone https://github.com/Daniel-Sarrio/GameHouse.git
@@ -295,18 +295,18 @@ npm --prefix gamehouse-agent install
 npm --prefix gamehouse-frontend install
 ```
 
-### 2. Configure
+### 2. Configuración
 
-Create `gamehouse-backend/.env` using the [variables below](#-environment-variables), then copy the other two examples:
+Crea `gamehouse-backend/.env` con las [variables indicadas más abajo](#-variables-de-entorno) y copia los otros dos ejemplos:
 
 ```bash
 cp gamehouse-gateway/.env.example gamehouse-gateway/.env
 cp gamehouse-agent/.env.example gamehouse-agent/.env
 ```
 
-### 3. Create the database
+### 3. Base de datos
 
-For a **new, empty** database:
+Para una base de datos **nueva y vacía**:
 
 ```bash
 createdb -U postgres GameHome
@@ -314,52 +314,52 @@ psql -U postgres -d GameHome -f gamehouse-backend/database.sql
 npm run seed
 ```
 
-`npm run seed` applies the migrations and loads a sample catalog.
+`npm run seed` aplica las migraciones y carga un catálogo de ejemplo.
 
-> **Note:** the sample events have fixed dates in late 2026. If they are in the past, schedule new ones from the admin panel (**Eventos**) to make experiences bookable.
+> **Nota:** los eventos de ejemplo tienen fechas fijas de finales de 2026. Si ya han pasado, programa otros desde el panel de administración (**Eventos**) para poder reservar.
 
-### 4. Run
+### 4. Ejecución
 
-Each command in its own terminal, from the repository root:
+Cada comando en su propia terminal, desde la raíz del repositorio:
 
 ```bash
 npm start                              # API      → http://localhost:3000
-npm run start:agent                    # Agent    → http://localhost:3001
+npm run start:agent                    # Agente   → http://localhost:3001
 npm run start:gateway                  # Gateway  → http://localhost:4000
 npm --prefix gamehouse-frontend start  # Web      → http://localhost:4200
 ```
 
-Check that everything is connected at `http://localhost:4000/health`.
+Comprueba que todo está conectado en `http://localhost:4000/health`.
 
-### 5. Create the first administrator
+### 5. Primer administrador
 
-Register an account through the API (password of 12 to 128 characters). This example uses Bash syntax:
+Registra una cuenta a través de la API (contraseña de 12 a 128 caracteres). El ejemplo usa sintaxis de Bash:
 
 ```bash
 curl -X POST http://localhost:4000/api/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"email":"admin@example.com","password":"choose-a-long-password"}'
+  -d '{"email":"admin@example.com","password":"elige-una-contrasena-larga"}'
 ```
 
-Then promote it in PostgreSQL and sign in at `http://localhost:4200/login`:
+Después asígnale el rol en PostgreSQL e inicia sesión en `http://localhost:4200/login`:
 
 ```sql
 UPDATE users SET role = 'ADMIN' WHERE lower(email) = 'admin@example.com';
 ```
 
-### Test cards
+### Tarjetas de prueba
 
-With Stripe test keys, use any future date and CVC:
+Con las claves de prueba de Stripe, usa cualquier fecha futura y cualquier CVC:
 
-| Card | Result |
+| Tarjeta | Resultado |
 | --- | --- |
-| `4242 4242 4242 4242` | Successful payment |
-| `4000 0025 0000 3155` | Requires 3D Secure |
-| `4000 0000 0000 9995` | Declined |
+| `4242 4242 4242 4242` | Pago correcto |
+| `4000 0025 0000 3155` | Requiere 3D Secure |
+| `4000 0000 0000 9995` | Rechazada |
 
-## 🔑 Environment variables
+## 🔑 Variables de entorno
 
-Never commit real values. `.env` files are ignored by Git.
+No subas nunca valores reales. Git ignora los archivos `.env`.
 
 **`gamehouse-backend/.env`**
 
@@ -370,10 +370,10 @@ DB_HOST=localhost
 DB_PORT=5432
 DB_NAME=GameHome
 DB_USER=postgres
-DB_PASSWORD=your_database_password
+DB_PASSWORD=tu_contrasena_de_base_de_datos
 
 # node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
-JWT_SECRET=replace_with_a_random_secret_of_at_least_32_bytes
+JWT_SECRET=sustituye_por_un_secreto_aleatorio_de_al_menos_32_bytes
 JWT_EXPIRES_IN=1h
 REFRESH_TOKEN_EXPIRES_IN=7d
 
@@ -381,10 +381,10 @@ CORS_ORIGINS=http://localhost:4200
 TRUST_PROXY=loopback
 
 AGENT_API_URL=http://localhost:4000/api/agent
-AGENT_INTERNAL_TOKEN=replace_with_a_shared_token_of_at_least_32_characters
+AGENT_INTERNAL_TOKEN=sustituye_por_un_token_compartido_de_al_menos_32_caracteres
 
-STRIPE_SECRET_KEY=sk_test_your_secret_key
-STRIPE_PUBLISHABLE_KEY=pk_test_your_publishable_key
+STRIPE_SECRET_KEY=sk_test_tu_clave_secreta
+STRIPE_PUBLISHABLE_KEY=pk_test_tu_clave_publicable
 ```
 
 **`gamehouse-gateway/.env`**
@@ -399,115 +399,115 @@ AGENT_URL=http://localhost:3001
 
 ```env
 PORT=3001
-OPENROUTER_API_KEY=your_openrouter_api_key
+OPENROUTER_API_KEY=tu_api_key_de_openrouter
 OPENROUTER_MODEL=openai/gpt-4o-mini
 FRONTEND_URL=http://localhost:4200
-# Same value as in the backend
-AGENT_INTERNAL_TOKEN=replace_with_a_shared_token_of_at_least_32_characters
+# El mismo valor que en el backend
+AGENT_INTERNAL_TOKEN=sustituye_por_un_token_compartido_de_al_menos_32_caracteres
 ```
 
-The frontend API URLs live in `gamehouse-frontend/src/environments/`.
+Las URLs de la API del frontend están en `gamehouse-frontend/src/environments/`.
 
-## 📡 API reference
+## 📡 Referencia de la API
 
-Base URL: `http://localhost:4000/api`. The backend answers `{ "success": true, "data": … }` or `{ "success": false, "message": "…", "errors": [] }`.
+URL base: `http://localhost:4000/api`. El backend responde `{ "success": true, "data": … }` o `{ "success": false, "message": "…", "errors": [] }`.
 
-Authentication uses `HttpOnly` cookies. Authenticated write requests must send `X-Requested-With: XMLHttpRequest`.
+La autenticación usa cookies `HttpOnly`. Las escrituras autenticadas deben enviar `X-Requested-With: XMLHttpRequest`.
 
-### Authentication and profile
+### Autenticación y perfil
 
-| Method | Endpoint | Access | Purpose |
+| Método | Endpoint | Acceso | Finalidad |
 | --- | --- | --- | --- |
-| `POST` | `/auth/register` | Public | Create a `USER` account |
-| `POST` | `/auth/login` | Public | Start a session |
-| `POST` | `/auth/refresh` | Refresh cookie | Rotate the session tokens |
-| `POST` | `/auth/logout` | Public | Revoke the session |
-| `GET` | `/auth/me` | Session | Current user |
-| `GET` `PATCH` | `/profiles/me` | Session | Read or update own profile |
+| `POST` | `/auth/register` | Público | Crear una cuenta `USER` |
+| `POST` | `/auth/login` | Público | Iniciar sesión |
+| `POST` | `/auth/refresh` | Cookie de refresh | Rotar los tokens de sesión |
+| `POST` | `/auth/logout` | Público | Revocar la sesión |
+| `GET` | `/auth/me` | Sesión | Usuario actual |
+| `GET` `PATCH` | `/profiles/me` | Sesión | Consultar o editar el perfil propio |
 
-### Shop, reviews and likes
+### Tienda, opiniones y likes
 
-| Method | Endpoint | Access | Purpose |
+| Método | Endpoint | Acceso | Finalidad |
 | --- | --- | --- | --- |
-| `GET` | `/shop/categories`, `/shop/hosts`, `/shop/locations` | Public | Filter options |
-| `GET` | `/shop/price-range` | Public | Price slider limits |
-| `GET` | `/shop/experiences` | Public | Search, filter, sort and paginate |
-| `GET` | `/shop/experiences/:slug` | Public | Experience detail |
-| `GET` | `/shop/experiences/:slug/departures` | Public | Dates, prices and free seats |
-| `GET` | `/shop/experiences/:slug/comments` | Public | Reviews and rating summary |
-| `GET` | `/shop/experiences/:slug/comments/insights` | Public | AI review analysis |
-| `POST` | `/shop/experiences/:slug/comments` | Session | Publish a review |
-| `DELETE` | `/shop/experiences/:slug/comments/:id` | Author or admin | Remove a review |
-| `GET` | `/likes` | Session | Liked experiences |
-| `POST` `DELETE` | `/likes/:slug` | Session | Like or unlike |
+| `GET` | `/shop/categories`, `/shop/hosts`, `/shop/locations` | Público | Opciones de los filtros |
+| `GET` | `/shop/price-range` | Público | Límites de la barra de precio |
+| `GET` | `/shop/experiences` | Público | Buscar, filtrar, ordenar y paginar |
+| `GET` | `/shop/experiences/:slug` | Público | Detalle de la experiencia |
+| `GET` | `/shop/experiences/:slug/departures` | Público | Fechas, precios y plazas libres |
+| `GET` | `/shop/experiences/:slug/comments` | Público | Opiniones y resumen de puntuaciones |
+| `GET` | `/shop/experiences/:slug/comments/insights` | Público | Análisis de opiniones con IA |
+| `POST` | `/shop/experiences/:slug/comments` | Sesión | Publicar una opinión |
+| `DELETE` | `/shop/experiences/:slug/comments/:id` | Autor o admin | Borrar una opinión |
+| `GET` | `/likes` | Sesión | Experiencias con like |
+| `POST` `DELETE` | `/likes/:slug` | Sesión | Dar o quitar like |
 
-### Cart, orders and payments
+### Carrito, pedidos y pagos
 
-| Method | Endpoint | Access | Purpose |
+| Método | Endpoint | Acceso | Finalidad |
 | --- | --- | --- | --- |
-| `GET` `DELETE` | `/cart` | Session | Read or empty the cart |
-| `POST` | `/cart/items` | Session | Add seats (`Idempotency-Key`) |
-| `PATCH` `DELETE` | `/cart/items/:itemId` | Session | Change quantity or remove |
-| `POST` | `/checkout` | Session | Create a pending order (`Idempotency-Key`) |
-| `GET` | `/orders`, `/orders/:id` | Session | Own orders |
-| `POST` | `/payments/:orderId/intent` | Order owner | Create or reuse the PaymentIntent |
-| `POST` | `/payments/:orderId/confirm` | Order owner | Verify with Stripe and confirm |
+| `GET` `DELETE` | `/cart` | Sesión | Consultar o vaciar el carrito |
+| `POST` | `/cart/items` | Sesión | Añadir plazas (`Idempotency-Key`) |
+| `PATCH` `DELETE` | `/cart/items/:itemId` | Sesión | Cambiar la cantidad o quitar |
+| `POST` | `/checkout` | Sesión | Crear un pedido pendiente (`Idempotency-Key`) |
+| `GET` | `/orders`, `/orders/:id` | Sesión | Pedidos propios |
+| `POST` | `/payments/:orderId/intent` | Dueño del pedido | Crear o reutilizar el PaymentIntent |
+| `POST` | `/payments/:orderId/confirm` | Dueño del pedido | Verificar con Stripe y confirmar |
 
-### Administration
+### Administración
 
-| Method | Endpoint | Purpose |
+| Método | Endpoint | Finalidad |
 | --- | --- | --- |
-| `GET` `POST` `PATCH` | `/experiences`, `/events`, `/categories`, `/hosts`, `/locations`, `/assignments` | Catalog management (reads are public, writes need a session with permission) |
-| `PATCH` | `/<resource>/:id/delete` | Soft delete |
-| `GET` `POST` `PATCH` | `/roles` | Role catalog |
-| `GET` `POST` `PATCH` | `/users` | User management and activation |
-| `GET` | `/sales`, `/sales/:id` | All orders and revenue |
-| `GET` | `/reviews/experiences` | Experiences with reviews |
-| `GET` `POST` | `/reviews/experiences/:id/analysis` | Read or run the AI analysis |
-| `DELETE` | `/reviews/comments/:id` | Moderate a review |
+| `GET` `POST` `PATCH` | `/experiences`, `/events`, `/categories`, `/hosts`, `/locations`, `/assignments` | Gestión del catálogo (las lecturas son públicas; las escrituras exigen sesión con permiso) |
+| `PATCH` | `/<recurso>/:id/delete` | Borrado lógico |
+| `GET` `POST` `PATCH` | `/roles` | Catálogo de roles |
+| `GET` `POST` `PATCH` | `/users` | Gestión y activación de usuarios |
+| `GET` | `/sales`, `/sales/:id` | Todos los pedidos y la facturación |
+| `GET` | `/reviews/experiences` | Experiencias con opiniones |
+| `GET` `POST` | `/reviews/experiences/:id/analysis` | Consultar o lanzar el análisis IA |
+| `DELETE` | `/reviews/comments/:id` | Moderar una opinión |
 
-Writes require `ADMIN`; an organizer's linked user can also edit, activate or delete their own experiences.
+Las escrituras requieren `ADMIN`; el usuario vinculado a un organizador también puede editar, activar o eliminar sus propias experiencias.
 
-### Agent and health
+### Agente y estado
 
-| Method | Endpoint | Purpose |
+| Método | Endpoint | Finalidad |
 | --- | --- | --- |
-| `POST` | `/agent/chat` | Question about an experience |
-| `POST` | `/agent/insights` | Review analysis, internal token only |
-| `GET` | `http://localhost:4000/health` | Gateway and service status (outside `/api`) |
+| `POST` | `/agent/chat` | Pregunta sobre una experiencia |
+| `POST` | `/agent/insights` | Análisis de opiniones, solo con token interno |
+| `GET` | `http://localhost:4000/health` | Estado del gateway y los servicios (fuera de `/api`) |
 
-More request examples in [`gamehouse-backend/POSTMAN.md`](gamehouse-backend/POSTMAN.md).
+Hay más ejemplos de peticiones en [`gamehouse-backend/POSTMAN.md`](gamehouse-backend/POSTMAN.md).
 
-## 🧠 Technical highlights
+## 🧠 Aspectos técnicos destacados
 
-**Consistency under concurrency**
-- Cart, checkout and payment writes run in transactions with row locks (`SELECT … FOR UPDATE`); departures are locked in id order to avoid deadlocks.
-- Pending bookings already take capacity, so a player who is paying cannot lose the seat.
-- Idempotency keys make retries and double clicks safe; each order has a single PaymentIntent.
+**Consistencia ante la concurrencia**
+- Las escrituras de carrito, checkout y pago se ejecutan en transacciones con bloqueo de filas (`SELECT … FOR UPDATE`); las fechas se bloquean en orden de id para evitar interbloqueos.
+- Las reservas pendientes ya ocupan aforo, así que quien está pagando no puede perder su plaza.
+- Las claves de idempotencia hacen seguros los reintentos y los dobles clics; cada pedido tiene un único PaymentIntent.
 
-**Security**
-- Access tokens (JWT, HS256) and opaque refresh tokens live in `HttpOnly`, `SameSite=Strict` cookies, never in `localStorage`.
-- Refresh tokens rotate, and reuse of a rotated token revokes the whole session.
-- Passwords are hashed with Argon2id. Roles are read from the database on every request.
-- Zod validation, parameterized SQL, Helmet, a CORS allow-list and rate limits on sensitive routes.
+**Seguridad**
+- El access token (JWT, HS256) y el refresh token opaco viven en cookies `HttpOnly` y `SameSite=Strict`, nunca en `localStorage`.
+- Los refresh tokens rotan, y reutilizar uno ya rotado revoca la sesión completa.
+- Las contraseñas se cifran con Argon2id. El rol se lee de la base de datos en cada petición.
+- Validación con Zod, SQL parametrizado, Helmet, lista blanca de CORS y límites de intentos en las rutas sensibles.
 
 **Frontend**
-- Signal-based stores, lazy-loaded routes and route guards.
-- The URL is the source of truth for shop filters, so searches can be shared and survive reloads.
-- Stale searches are cancelled with `AbortController`; likes and quantities update optimistically.
+- Stores basados en Signals, rutas con carga diferida y guards.
+- La URL es la fuente de verdad de los filtros de la tienda: las búsquedas se pueden compartir y sobreviven a una recarga.
+- Las búsquedas obsoletas se cancelan con `AbortController`; los likes y las cantidades se actualizan de forma optimista.
 
-## 🧪 Testing
+## 🧪 Pruebas
 
 ```bash
-npm --prefix gamehouse-backend test    # HTTP + PostgreSQL integration tests
-npm --prefix gamehouse-frontend test   # Authentication tests (client side)
+npm --prefix gamehouse-backend test    # Integración HTTP + PostgreSQL
+npm --prefix gamehouse-frontend test   # Autenticación (lado cliente)
 ```
 
-- **Backend** tests cover authentication, cart, checkout, payments (against a simulated Stripe), comments, likes and review insights. They need the configured database and permission to create schemas; they work in temporary schemas and leave application tables untouched.
-- **Frontend** tests exercise the real Angular HTTP client and auth interceptor against a mock server. Several still target an earlier version of the auth store and currently fail.
+- Las pruebas del **backend** cubren autenticación, carrito, checkout, pagos (con un Stripe simulado), comentarios, likes y análisis de opiniones. Necesitan la base de datos configurada y permiso para crear esquemas; trabajan en esquemas temporales y no tocan las tablas de la aplicación.
+- Las pruebas del **frontend** ejercitan el cliente HTTP y el interceptor de autenticación reales de Angular contra un servidor simulado. Varias apuntan todavía a una versión anterior del store de autenticación y actualmente fallan.
 
-Type checking: `npm run typecheck` in the gateway and the agent. Production build: `npm run build` in the frontend.
+Comprobación de tipos: `npm run typecheck` en el gateway y el agente. Build de producción: `npm run build` en el frontend.
 
-## 👤 Author
+## 👤 Autor
 
 **Daniel Sarrió** — [github.com/Daniel-Sarrio](https://github.com/Daniel-Sarrio)
