@@ -36,12 +36,12 @@ const parseId = (value: string | undefined): number | null => {
       @if (store.error(); as error) {
         <app-mensaje-error [mensaje]="error" (reintentar)="reload()" />
       } @else if (store.loading() || !store.experience()) {
-        <div class="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]" aria-label="Cargando experiencia">
+        <div class="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]" aria-label="Cargando experiencia">
           <ngx-skeleton-loader appearance="line" [theme]="{ height: '380px', borderRadius: '20px' }" />
           <ngx-skeleton-loader appearance="line" [theme]="{ height: '260px', borderRadius: '20px' }" />
         </div>
       } @else if (store.experience(); as experience) {
-        <div class="grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <div class="grid grid-cols-1 gap-10 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div class="flex min-w-0 flex-col gap-8">
             @if (images().length) {
               <app-carousel [label]="'Imágenes de ' + experience.name" itemWidth="100%" [showArrows]="images().length > 1" [showIndicators]="true">
