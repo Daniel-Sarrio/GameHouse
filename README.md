@@ -73,6 +73,32 @@ An *experience* is the reusable catalog entry (for example, a VR session). An *e
 
 Four independent applications. The browser only talks to the gateway (and to Stripe, for card data).
 
+```mermaid
+flowchart LR
+    user(["Browser"])
+
+    subgraph gamehouse["GameHouse"]
+        web["Angular SPA<br/>:4200"]
+        gw["API Gateway<br/>:4000"]
+        api["REST API<br/>:3000"]
+        agent["AI Agent<br/>:3001"]
+        db[("PostgreSQL")]
+    end
+
+    stripe["Stripe"]
+    llm["OpenRouter"]
+
+    user --> web
+    web -- "/api/*" --> gw
+    web -- "card data (Stripe.js)" --> stripe
+    gw -- "/api/*" --> api
+    gw -- "/api/agent/* (cookies removed)" --> agent
+    api --> db
+    api -- "PaymentIntents, refunds" --> stripe
+    api -- "review analysis<br/>X-Internal-Token" --> gw
+    agent --> llm
+```
+
 | Service | Port | Responsibility |
 | --- | --- | --- |
 | `gamehouse-frontend` | 4200 | Public shop, customer area and admin panel |
@@ -81,6 +107,29 @@ Four independent applications. The browser only talks to the gateway (and to Str
 | `gamehouse-agent` | 3001 | Stateless bridge to the language model; no database access |
 
 The backend follows a layered structure: `route → controller → service → repository → PostgreSQL`, with validation middleware at the edge.
+
+### Checkout and payment
+
+```mermaid
+sequenceDiagram
+    actor U as Player
+    participant W as Angular
+    participant A as REST API
+    participant S as Stripe
+
+    U->>W: Checkout
+    W->>A: POST /api/checkout (Idempotency-Key)
+    A-->>W: Pending order, seats held 15 min
+    W->>A: POST /api/payments/:orderId/intent
+    A->>S: Create or reuse the PaymentIntent
+    A-->>W: client_secret
+    W->>S: confirmPayment (3D Secure if required)
+    W->>A: POST /api/payments/:orderId/confirm
+    A->>S: Retrieve the PaymentIntent
+    A-->>W: Paid order with ticket codes
+```
+
+The browser never sends amounts or statuses: the API asks Stripe and decides. A background sweeper runs every minute to resolve expired holds, so no webhook is needed for consistency.
 
 ## 🤖 AI integration
 
@@ -93,6 +142,25 @@ The agent is a separate service that calls any [OpenRouter](https://openrouter.a
 ### Review insights
 
 With at least three reviews, the shop shows the share of players who recommend the experience, ratings per aspect and a short summary. Administrators also get recurring positives and negatives and a sentiment balance.
+
+```mermaid
+sequenceDiagram
+    participant W as Angular
+    participant A as REST API
+    participant D as PostgreSQL
+    participant G as Agent (via gateway)
+    participant M as OpenRouter
+
+    W->>A: GET .../comments/insights
+    A->>D: Cached analysis and review signature
+    A-->>W: ready, or pending (never waits for the model)
+    A->>G: Ratings and texts only, X-Internal-Token
+    G->>M: Request JSON output
+    M-->>G: Model reply
+    G-->>A: Validated result
+    A->>D: Validate again and cache
+    W->>A: Poll until ready
+```
 
 ### Guardrails
 
@@ -139,6 +207,36 @@ All captures come from the running application with demo data and Stripe in test
 </p>
 
 ## 🗄️ Database architecture
+
+```mermaid
+erDiagram
+    users ||--o| profiles : has
+    users ||--o{ refresh_tokens : "signs in with"
+    users |o--o| hosts : manages
+    hosts ||--o{ experiences : organizes
+    experiences ||--o{ experience_categories : tagged
+    categories ||--o{ experience_categories : groups
+    experiences ||--o{ events : "scheduled as"
+    locations ||--o{ events : hosts
+    categories ||--o{ events : classifies
+
+    experiences ||--o{ comments : receives
+    users ||--o{ comments : writes
+    experiences ||--o{ experience_likes : receives
+    users ||--o{ experience_likes : gives
+    experiences ||--o| comment_insights : "summarized in"
+
+    users ||--o| carts : owns
+    carts ||--o{ cart_items : contains
+    events ||--o{ cart_items : "added as"
+
+    users ||--o{ orders : places
+    orders ||--|{ order_items : contains
+    orders ||--o| payments : "paid by"
+    order_items ||--o| bookings : reserves
+    events ||--o{ order_items : sold
+    users ||--o{ idempotency_keys : sends
+```
 
 | Group | Tables | Notes |
 | --- | --- | --- |
