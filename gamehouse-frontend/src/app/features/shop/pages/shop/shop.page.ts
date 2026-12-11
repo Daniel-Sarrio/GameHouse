@@ -4,7 +4,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { LucideSlidersHorizontal, LucideX } from '@lucide/angular';
 import { DEFAULT_SHOP_FILTERS, ShopFacetType, ShopFilters } from '../../../../core/models/shop.model';
 import { ShopStore } from '../../../../core/stores/shop.store';
-import { parseShopFilters, toShopQueryParams } from '../../../../core/utils/shop.utils';
+import { parseShopFilters, priceText, toShopQueryParams } from '../../../../core/utils/shop.utils';
 import { EmptyState } from '../../../../shared/components/empty-state/empty-state';
 import { MensajeError } from '../../../../shared/components/error-state/mensaje-error';
 import { Pagination } from '../../../../shared/components/pagination/pagination';
@@ -41,8 +41,16 @@ interface ActiveChip {
         </div>
       </header>
 
-      @if (chips().length) {
+      @if (chips().length || priceChip()) {
         <ul class="mb-6 flex list-none flex-wrap gap-2 p-0" aria-label="Filtros activos">
+          @if (priceChip(); as label) {
+            <li>
+              <button type="button" class="flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
+                (click)="update({ minPrice: null, maxPrice: null })" [attr.aria-label]="'Quitar filtro ' + label">
+                {{ label }} <svg lucideX [size]="14" aria-hidden="true"></svg>
+              </button>
+            </li>
+          }
           @for (chip of chips(); track chip.type + chip.id) {
             <li>
               <button type="button" class="flex items-center gap-1.5 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-sm font-semibold text-indigo-700 hover:bg-indigo-100"
@@ -64,7 +72,7 @@ interface ActiveChip {
           </button>
           <app-shop-filters id="shop-filters" class="lg:block" [class.hidden]="!filtersOpen()"
             [filters]="store.filters()" [categories]="store.categories()" [hosts]="store.hosts()"
-            [locations]="store.locations()" [activeCount]="store.activeFilterCount()"
+            [locations]="store.locations()" [priceRange]="store.priceRange()" [activeCount]="store.activeFilterCount()"
             (filtersChange)="update($event)" (clear)="clearFilters()" />
         </div>
 
@@ -122,6 +130,15 @@ export class ShopPage {
       ...build('host', filters.host, this.store.hosts()),
       ...build('location', filters.location, this.store.locations()),
     ];
+  });
+
+  /** Etiqueta del filtro de precio activo, p. ej. "5,00 € – 20,00 €" o "Desde 10,00 €". */
+  readonly priceChip = computed(() => {
+    const { minPrice, maxPrice } = this.store.filters();
+    if (minPrice !== null && maxPrice !== null) return `${priceText(minPrice)} – ${priceText(maxPrice)}`;
+    if (minPrice !== null) return `Desde ${priceText(minPrice)}`;
+    if (maxPrice !== null) return `Hasta ${priceText(maxPrice)}`;
+    return null;
   });
 
   constructor() {

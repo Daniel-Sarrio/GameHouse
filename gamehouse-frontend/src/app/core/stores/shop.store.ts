@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import {
   DEFAULT_SHOP_FILTERS,
   Pagination,
+  PriceRange,
   ShopExperience,
   ShopFacet,
   ShopFilters,
@@ -17,6 +18,8 @@ export class ShopStore {
   readonly categories = signal<ShopFacet[]>([]);
   readonly hosts = signal<ShopFacet[]>([]);
   readonly locations = signal<ShopFacet[]>([]);
+  /** Extremos de la barra de precio. */
+  readonly priceRange = signal<PriceRange>({ min: null, max: null });
   readonly facetsLoading = signal(false);
   readonly facetsError = signal<string | null>(null);
 
@@ -28,8 +31,9 @@ export class ShopStore {
   readonly error = signal<string | null>(null);
 
   readonly activeFilterCount = computed(() => {
-    const { category, host, location, search } = this.filters();
-    return category.length + host.length + location.length + (search ? 1 : 0);
+    const { category, host, location, search, minPrice, maxPrice } = this.filters();
+    const price = minPrice !== null || maxPrice !== null ? 1 : 0;
+    return category.length + host.length + location.length + (search ? 1 : 0) + price;
   });
 
   private facetsRequest?: Promise<void>;
@@ -77,11 +81,13 @@ export class ShopStore {
     this.facetsLoading.set(true);
     this.facetsError.set(null);
     try {
-      const [categories, hosts, locations] = await Promise.all([
+      const [categories, hosts, locations, priceRange] = await Promise.all([
         this.service.getCategories(),
         this.service.getHosts(),
         this.service.getLocations(),
+        this.service.getPriceRange(),
       ]);
+      this.priceRange.set(priceRange);
       this.categories.set(categories);
       this.hosts.set(hosts);
       this.locations.set(locations);

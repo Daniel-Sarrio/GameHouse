@@ -3,6 +3,7 @@ import { RespuestaApi } from '../models/api.model';
 import {
   Departure,
   Paginated,
+  PriceRange,
   SHOP_PAGE_SIZE,
   ShopExperience,
   ShopExperienceDetail,
@@ -28,12 +29,18 @@ export class ShopService {
     return (await this.api.get<RespuestaApi<ShopFacet[]>>(`${this.path}/locations`)).data;
   }
 
+  async getPriceRange(): Promise<PriceRange> {
+    return (await this.api.get<RespuestaApi<PriceRange>>(`${this.path}/price-range`)).data;
+  }
+
   async getExperiences(filters: ShopFilters, signal?: AbortSignal): Promise<Paginated<ShopExperience>> {
     const params = {
       category: filters.category,
       host: filters.host,
       location: filters.location,
       search: filters.search.trim(),
+      minPrice: filters.minPrice,
+      maxPrice: filters.maxPrice,
       sort: filters.sort,
       page: filters.page,
       limit: SHOP_PAGE_SIZE,

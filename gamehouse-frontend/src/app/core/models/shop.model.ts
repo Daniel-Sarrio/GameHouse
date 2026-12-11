@@ -81,8 +81,17 @@ export interface ShopFilters {
   host: number[];
   location: number[];
   search: string;
+  /** Rango de precio en euros; null = sin límite por ese lado. */
+  minPrice: number | null;
+  maxPrice: number | null;
   sort: ShopSort;
   page: number;
+}
+
+/** Precio más bajo y más alto de las fechas reservables (null si no hay ninguna). */
+export interface PriceRange {
+  min: number | null;
+  max: number | null;
 }
 
 export const DEFAULT_SHOP_FILTERS: ShopFilters = {
@@ -90,6 +99,8 @@ export const DEFAULT_SHOP_FILTERS: ShopFilters = {
   host: [],
   location: [],
   search: '',
+  minPrice: null,
+  maxPrice: null,
   sort: 'recent',
   page: 1,
 };

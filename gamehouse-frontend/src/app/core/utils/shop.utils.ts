@@ -20,6 +20,17 @@ const parsePage = (value: string | null): number => {
   return Number.isSafeInteger(page) && page >= 1 ? Math.min(page, MAX_PAGE) : 1;
 };
 
+// Precio de la URL: un número >= 0 o null (sin límite).
+const parsePrice = (value: string | null): number | null => {
+  if (value === null || value.trim() === '') return null;
+  const price = Number(value);
+  return Number.isFinite(price) && price >= 0 ? price : null;
+};
+
+// Un rango invertido escrito a mano en la URL se corrige en lugar de dar un error de la API.
+const orderedPrices = (min: number | null, max: number | null) =>
+  min !== null && max !== null && min > max ? { minPrice: max, maxPrice: min } : { minPrice: min, maxPrice: max };
+
 const isSort = (value: string | null): value is ShopSort => SHOP_SORTS.includes(value as ShopSort);
 
 /** URL → filtros del store. */
@@ -30,6 +41,7 @@ export function parseShopFilters(params: ParamMap): ShopFilters {
     host: parseIds(params.get('host')),
     location: parseIds(params.get('location')),
     search: (params.get('search') ?? '').trim().slice(0, MAX_SEARCH_LENGTH),
+    ...orderedPrices(parsePrice(params.get('minPrice')), parsePrice(params.get('maxPrice'))),
     sort: isSort(sort) ? sort : DEFAULT_SHOP_FILTERS.sort,
     page: parsePage(params.get('page')),
   };
@@ -42,6 +54,8 @@ export function toShopQueryParams(filters: Partial<ShopFilters>): Params {
   if (filters.host) params['host'] = filters.host.length ? filters.host.join(',') : null;
   if (filters.location) params['location'] = filters.location.length ? filters.location.join(',') : null;
   if (filters.search !== undefined) params['search'] = filters.search.trim() || null;
+  if (filters.minPrice !== undefined) params['minPrice'] = filters.minPrice;
+  if (filters.maxPrice !== undefined) params['maxPrice'] = filters.maxPrice;
   if (filters.sort) params['sort'] = filters.sort === DEFAULT_SHOP_FILTERS.sort ? null : filters.sort;
   if (filters.page !== undefined) params['page'] = filters.page > 1 ? filters.page : null;
   return params;

@@ -1,6 +1,7 @@
 import { Component, computed, input, output } from '@angular/core';
-import { SHOP_SORTS, SHOP_SORT_LABELS, ShopFacet, ShopFilters, ShopSort } from '../../../../core/models/shop.model';
+import { PriceRange as PriceBounds, SHOP_SORTS, SHOP_SORT_LABELS, ShopFacet, ShopFilters, ShopSort } from '../../../../core/models/shop.model';
 import { FilterGroup, FilterOption } from '../../../../shared/components/filter-group/filter-group';
+import { PriceRange } from '../price-range/price-range';
 
 const toOptions = (facets: ShopFacet[], withLocation = false): FilterOption[] =>
   facets.map((facet) => ({
@@ -10,10 +11,10 @@ const toOptions = (facets: ShopFacet[], withLocation = false): FilterOption[] =>
     hint: withLocation ? [facet.city, facet.country].filter(Boolean).join(', ') : undefined,
   }));
 
-/** Panel de filtros del shop: compone tres FilterGroup y el orden. No conoce la URL ni la API. */
+/** Panel de filtros del shop: compone el orden, la barra de precio y tres FilterGroup. No conoce la URL ni la API. */
 @Component({
   selector: 'app-shop-filters',
-  imports: [FilterGroup],
+  imports: [FilterGroup, PriceRange],
   template: `
     <div class="flex flex-col gap-6 rounded-2xl border border-slate-200 bg-superficie p-5">
       <div class="flex items-center justify-between">
@@ -35,6 +36,9 @@ const toOptions = (facets: ShopFacet[], withLocation = false): FilterOption[] =>
         </select>
       </label>
 
+      <app-price-range [min]="priceRange().min" [max]="priceRange().max"
+        [minPrice]="filters().minPrice" [maxPrice]="filters().maxPrice" (priceChange)="filtersChange.emit($event)" />
+
       <app-filter-group title="Categorías" [options]="categoryOptions()" [selected]="filters().category"
         (selectedChange)="filtersChange.emit({ category: $event })" />
       <app-filter-group title="Organizadores" [options]="hostOptions()" [selected]="filters().host"
@@ -49,6 +53,7 @@ export class ShopFiltersPanel {
   readonly categories = input.required<ShopFacet[]>();
   readonly hosts = input.required<ShopFacet[]>();
   readonly locations = input.required<ShopFacet[]>();
+  readonly priceRange = input<PriceBounds>({ min: null, max: null });
   readonly activeCount = input(0);
   readonly filtersChange = output<Partial<ShopFilters>>();
   readonly clear = output<void>();
