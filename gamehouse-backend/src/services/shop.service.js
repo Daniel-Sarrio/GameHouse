@@ -6,6 +6,7 @@ const { shopQuerySchema } = require('../middleware/shop-validation');
 const getCategories = () => repo.findCategories();
 const getHosts = () => repo.findHosts();
 const getLocations = () => repo.findLocations();
+const getPriceRange = () => repo.findPriceRange();
 
 // Convierte los query params en filtros validados y devuelve la página con sus metadatos.
 const getExperiences = async (query) => {
@@ -36,4 +37,4 @@ const getDepartures = async (slug) => {
   return repo.findDeparturesByExperience(experience.id);
 };
 
-module.exports = { getCategories, getHosts, getLocations, getExperiences, getExperienceBySlug, getDepartures };
+module.exports = { getCategories, getHosts, getLocations, getPriceRange, getExperiences, getExperienceBySlug, getDepartures };

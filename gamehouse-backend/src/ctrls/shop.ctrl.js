@@ -13,8 +13,9 @@ const respond = (action) => async (req, res, next) => {
 const getCategories = respond(() => service.getCategories());
 const getHosts = respond(() => service.getHosts());
 const getLocations = respond(() => service.getLocations());
+const getPriceRange = respond(() => service.getPriceRange());
 const getExperiences = respond((req) => service.getExperiences(req.query));
 const getExperienceBySlug = respond((req) => service.getExperienceBySlug(req.params.slug));
 const getDepartures = respond((req) => service.getDepartures(req.params.slug));
 
-module.exports = { getCategories, getHosts, getLocations, getExperiences, getExperienceBySlug, getDepartures };
+module.exports = { getCategories, getHosts, getLocations, getPriceRange, getExperiences, getExperienceBySlug, getDepartures };

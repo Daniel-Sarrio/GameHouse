@@ -28,7 +28,7 @@ const ORDER_BY = {
 const escapeLike = (value) => value.replace(/[\\%_]/g, (char) => `\\${char}`);
 
 // Construye el WHERE dinámico con parámetros posicionales ($1, $2...): los valores nunca se concatenan.
-const buildFilters = ({ category = [], host = [], location = [], search }) => {
+const buildFilters = ({ category = [], host = [], location = [], search, minPrice, maxPrice }) => {
   const params = [];
   const param = (value) => { params.push(value); return `$${params.length}`; };
   const conditions = [VISIBLE_EXPERIENCE];
@@ -38,9 +38,15 @@ const buildFilters = ({ category = [], host = [], location = [], search }) => {
       WHERE ec.experience_id = e.id AND ${VISIBLE_CATEGORY} AND ec.category_id = ANY(${param(category)}::int[]))`);
   }
   if (host.length) conditions.push(`e.host_id = ANY(${param(host)}::int[])`);
-  if (location.length) {
+  // Lugar y precio se exigen a la misma fecha reservable: "en Valencia por menos de 20 €" no casa con una
+  // fecha en Valencia a 30 € y otra en Madrid a 10 €.
+  const departure = [];
+  if (location.length) departure.push(`ev.location_id = ANY(${param(location)}::int[])`);
+  if (minPrice !== undefined) departure.push(`ev.price >= ${param(minPrice)}`);
+  if (maxPrice !== undefined) departure.push(`ev.price <= ${param(maxPrice)}`);
+  if (departure.length) {
     conditions.push(`EXISTS (SELECT 1 FROM events ev JOIN locations l ON l.id = ev.location_id
-      WHERE ev.experience_id = e.id AND ${BOOKABLE_DEPARTURE} AND ev.location_id = ANY(${param(location)}::int[]))`);
+      WHERE ev.experience_id = e.id AND ${BOOKABLE_DEPARTURE} AND ${departure.join(' AND ')})`);
   }
   if (search) conditions.push(`e.name ILIKE ${param(`%${escapeLike(search)}%`)}`);
 
@@ -122,7 +128,17 @@ const findLocations = async () => (await pool.query(`SELECT l.id, l.name, l.imag
   WHERE ${BOOKABLE_DEPARTURE} AND ${VISIBLE_EXPERIENCE}
   GROUP BY l.id ORDER BY l.name`)).rows.map((row) => new ShopFacet(row));
 
+/** Precio más bajo y más alto de las fechas reservables de la tienda: los extremos del filtro de precio. */
+const findPriceRange = async () => {
+  const { rows: [row] } = await pool.query(`SELECT min(ev.price) AS min, max(ev.price) AS max
+    FROM events ev JOIN locations l ON l.id = ev.location_id
+    JOIN experiences e ON e.id = ev.experience_id JOIN hosts h ON h.id = e.host_id
+    WHERE ${BOOKABLE_DEPARTURE} AND ${VISIBLE_EXPERIENCE}`);
+  return { min: row.min === null ? null : Number(row.min), max: row.max === null ? null : Number(row.max) };
+};
+
 module.exports = {
+  findPriceRange,
   findExperiences,
   findExperienceBySlug,
   findDeparturesByExperience,

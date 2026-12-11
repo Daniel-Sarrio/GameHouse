@@ -247,3 +247,25 @@ test('el carrito persiste entre sesiones y se elimina con el usuario', async () 
   assert.equal((await pool.query('SELECT count(*)::int AS count FROM carts WHERE user_id = $1', [alice.id])).rows[0].count, 0);
   assert.equal((await pool.query('SELECT count(*)::int AS count FROM idempotency_keys WHERE user_id = $1', [alice.id])).rows[0].count, 0);
 });
+
+test('filtro de precio de la tienda: extremos de la barra y rango sobre las fechas reservables', async () => {
+  // Fechas a la venta: 8 €, 15,50 € y 20 €. La de 15 € en borrador y la pasada no cuentan.
+  assert.deepEqual((await request('GET', '/api/shop/price-range')).data.data, { min: 8, max: 20 });
+  const names = async (query) => {
+    const result = await request('GET', `/api/shop/experiences?${query}`);
+    assert.equal(result.status, 200, JSON.stringify(result.data));
+    return result.data.data.items.map((item) => item.slug);
+  };
+  assert.deepEqual(await names('minPrice=16'), ['torneo']);
+  assert.deepEqual(await names('maxPrice=8'), ['torneo']);
+  assert.deepEqual(await names('minPrice=8.01&maxPrice=15.49'), [], 'la fecha de 15 € está en borrador');
+  assert.deepEqual(await names('minPrice=21'), []);
+  assert.deepEqual(await names('maxPrice=7.99'), []);
+  assert.deepEqual(await names('minPrice=&maxPrice='), ['torneo'], 'vacío = sin límite');
+  // Lugar y precio se exigen a la misma fecha.
+  const [{ id: arena }] = (await request('GET', '/api/shop/locations')).data.data;
+  assert.deepEqual(await names(`location=${arena}&maxPrice=10`), ['torneo']);
+  for (const query of ['minPrice=10&maxPrice=5', 'minPrice=-1', 'maxPrice=abc']) {
+    assert.equal((await request('GET', `/api/shop/experiences?${query}`)).status, 400, query);
+  }
+});

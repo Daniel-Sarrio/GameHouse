@@ -12,14 +12,22 @@ const idList = z.preprocess((value) => {
 
 const SHOP_SORTS = ['recent', 'name', 'price_asc', 'price_desc', 'date'];
 
+// Precio en euros (admite céntimos). Vacío = sin límite.
+const price = z.preprocess((value) => (value === '' ? undefined : value),
+  z.coerce.number().finite().min(0, 'El precio no puede ser negativo.').max(1_000_000).optional());
+
 const shopQuerySchema = z.strictObject({
   category: idList,
   host: idList,
   location: idList,
   search: z.string().trim().max(100).optional().transform((value) => value || undefined),
+  minPrice: price,
+  maxPrice: price,
   sort: z.enum(SHOP_SORTS).default('recent'),
   page: z.coerce.number().int().min(1).max(10000).default(1),
   limit: z.coerce.number().int().min(1).max(48).default(12),
+}).refine((query) => query.minPrice === undefined || query.maxPrice === undefined || query.minPrice <= query.maxPrice, {
+  path: ['minPrice'], message: 'El precio mínimo no puede ser mayor que el máximo.',
 });
 
 const slugParamsSchema = z.object({ slug: z.string().trim().min(1).max(180).regex(/^[a-z0-9-]+$/) });
